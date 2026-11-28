@@ -113,7 +113,36 @@ Plans:
   3. **Weekly locks and the verifier.** The weekly lock workflow fires on schedule (first unattended lock by ~8 Dec 2026), locks every enabled company, commits `ledger.jsonl` and anchors it with OpenTimestamps. It then runs the standalone verifier (e.g. `python scripts/verify_ledger.py ledger.jsonl`), which prints PASS for every hash and the chain, and FAIL if any byte of any record is altered. `uv run nowcast official --quarter Q3FY27` shows each company's official call, derived as the last valid lock before `reveal_at` rather than stored as a flag.
   4. **Redundant final lock.** The final pre-reveal lock is scheduled on two independent triggers at least 48h before each earliest plausible reveal (DMART by 29 Dec 2026 18:30 UTC, TITAN by 30 Dec 18:30 UTC, ETERNAL by 4 Jan 2027 18:30 UTC). A dry run in this phase, well before mid-December, fires both triggers against a scratch ledger without touching the live one. A deliberately failed run raises the heartbeat alert.
   5. **CI.** Every push runs the full test suite in CI, including the leakage and trigger tests, against both SQLite and a Postgres service, and both jobs are green.
-**Plans**: TBD
+**Plans**: 0/14 plans executed
+
+Plans:
+**Wave 1**
+- [ ] 02-01-PLAN.md — Dependency pins behind one batch package-legitimacy checkpoint, with a pinned-stack smoke test
+- [ ] 02-02-PLAN.md — Forward-collected store rules and the insert-only collector_runs log (migration 0003)
+- [ ] 02-03-PLAN.md — Standalone stdlib ledger verifier and the hashed-files CI guard
+- [ ] 02-04-PLAN.md — `nowcast official`: the official call, derived on read and never stored
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 02-05-PLAN.md — Collector foundation, Apple chart rank and rating count, `nowcast collect --forward` and `nowcast runs`
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 02-06-PLAN.md — Play app details, careers recorded unavailable (all three), forward-source documentation
+- [ ] 02-08-PLAN.md — `predict --ticker/--skip-expired`; lock.yml schedule, LOCKS_ENABLED gate, workflow_call, explicit-input-first resolution (four-combination matrix test), single job-level queue-max concurrency, verify gates, push retry
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 02-07-PLAN.md — collect.yml daily workflow, rehearsed first and then scheduled
+- [ ] 02-09-PLAN.md — Two redundant final-lock caller workflows and the schedule contract test
+- [ ] 02-10-PLAN.md — Watchdog evaluator, `nowcast watchdog` and proof status
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 02-11-PLAN.md — watchdog.yml (proof upgrade in its own ledger-proofs group, superseding D-09's `ledger` group), issue upsert, concurrency inventory
+- [ ] 02-12-PLAN.md — CI mechanism for the full suite on SQLite and Postgres: `migrated_db` fixture, shared scratch-schema guard, unfiltered Postgres job proven on one test, plus the verifier job
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 02-13-PLAN.md — Convert the remaining DB-backed tests to `migrated_db`, batched by directory, under a capped portability-fix budget with a checkpoint escalation
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 02-14-PLAN.md — Scratch-ledger rehearsal, concurrency proof, scheduled caller-path proof (A4), and the human-signed LOCKS_ENABLED go-live
 
 ### Phase 3: Real Signals & Honest Backtest
 **Goal**: GST and Google Trends history is collected with honest availability timestamps and turned into a small, horizon-matched, scale-free feature set. A walk-forward backtest measures the baseline's pseudo-real-time accuracy and keeps the results apart from the live record. Target ~10 Dec 2026, so the model can be frozen by mid-December.
@@ -177,7 +206,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. First Baseline-Only Lock | 13/13 | Complete | 2026-11-26 |
-| 2. The Record Runs Itself | 0/TBD | Not started | - |
+| 2. The Record Runs Itself | 0/14 | Planned | - |
 | 3. Real Signals & Honest Backtest | 0/TBD | Not started | - |
 | 4. Main Model Joins the Ledger | 0/TBD | Not started | - |
 | 5. The Broadsheet Goes Live | 0/TBD | Not started | - |
