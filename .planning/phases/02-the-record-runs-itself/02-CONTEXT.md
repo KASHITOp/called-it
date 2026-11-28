@@ -114,3 +114,12 @@ Carried forward from Phase 1 (not re-asked): official call = last valid lock (D-
 
 *Phase: 02-the-record-runs-itself*
 *Context gathered: 2026-11-26*
+
+## Decision D-19: rehearsal carve-out in lock.yml (user-confirmed 2026-11-28)
+
+D-01 governs LIVE locks only. A schedule event may run lock.yml when explicit input `mode` is `rehearsal`, even while `LOCKS_ENABLED` is unset. Guardrails:
+1. Rehearsal mode can only ever write to the `calledit_rehearsal` schema and the `rehearsal-ledger` branch. A test proves it can never reach the live schema or the live `ledger/` branch.
+2. Production final-lock callers hard-code `mode=live`. The scheduled rehearsal uses a separate temporary caller (02-14) that is deleted before go-live. A production caller is never switched to rehearsal.
+3. The watchdog alerts if any production lock caller is missing, disabled, or not set to live.
+
+**Plan impact (not yet reflected in the plans):** 02-08 needs the guardrail-1 test; 02-09 needs a hard-coded `mode: live` assertion on the production callers; 02-10/02-11 need the guardrail-3 watchdog check. Add these before or at execution.
