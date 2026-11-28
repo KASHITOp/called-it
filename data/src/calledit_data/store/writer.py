@@ -8,6 +8,16 @@ row; the original is never touched.
 
 Only plain ``insert()`` is used: no ``ON CONFLICT``, ``OR IGNORE`` or ``REPLACE`` (CLAUDE.md).
 ``ingested_at`` is always a parameter: this package never reads the wall clock.
+
+Forward-collected observations (Phase 2, D-10, D-12): a row with ``source_kind``
+``forward_collected`` must carry basis ``collector_fetch_time`` (and the reverse), vintage
+``first_reported``, and ``0 <= ingested_at - available_at <= FORWARD_MAX_INGEST_LAG`` (30
+minutes). ``available_at`` is the real fetch time, so the bound exists to stop a collector
+lending a value an earlier availability than it had (a lookahead leak in backtest mode) or
+claiming a future one. Reveal events and seed CSV rows can never use that basis: events keep
+``AVAILABILITY_BASES``. A same-day rerun with a new value is a new row (its ``available_at`` and
+value change the content hash); the reader's latest-vintage rule orders it, nothing is
+overwritten and nothing is suppressed.
 """
 
 from __future__ import annotations
@@ -15,17 +25,26 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import sqlalchemy as sa
 
-from calledit_data.calendar.reveal import AVAILABILITY_BASES, event_early_bound
+from calledit_data.calendar.reveal import (
+    AVAILABILITY_BASES,
+    COLLECTOR_FETCH_TIME,
+    OBSERVATION_BASES,
+    event_early_bound,
+)
 from calledit_data.db.schema import observations, reveal_events, series
 
 VINTAGES = ("first_reported", "restated")
-SOURCE_KINDS = ("seed_csv", "seed_csv_unverified")
+FORWARD_COLLECTED = "forward_collected"
+SOURCE_KINDS = ("seed_csv", "seed_csv_unverified", FORWARD_COLLECTED)
 EVENT_KINDS = ("business_update", "results")
+
+# A forward row's ingested_at may trail its available_at (the fetch time) by at most this long.
+FORWARD_MAX_INGEST_LAG = timedelta(minutes=30)
 
 _TS_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
 _VALUE_QUANTUM = Decimal("0.000001")
@@ -75,10 +94,12 @@ def _require_utc_instant(value: object, name: str) -> datetime:
     return value.astimezone(UTC)
 
 
-def _require_basis(value: object, instant: datetime, name: str) -> str:
+def _require_basis(
+    value: object, instant: datetime, name: str, allowed: tuple[str, ...] = AVAILABILITY_BASES
+) -> str:
     basis = _require_text(value, "availability_basis")
-    if basis not in AVAILABILITY_BASES:
-        raise StoreError(f"availability_basis must be one of {', '.join(AVAILABILITY_BASES)}")
+    if basis not in allowed:
+        raise StoreError(f"availability_basis must be one of {', '.join(allowed)}")
     try:
         event_early_bound(instant, basis)  # a rule:date_eod_ist value must be D 23:59:59 IST
     except ValueError as exc:
@@ -107,12 +128,20 @@ def _check_observation(row: ObservationIn) -> tuple[ObservationIn, Decimal]:
     if not row.value.is_finite():
         raise StoreError("value must be a finite Decimal")
     available_at = _require_utc_instant(row.available_at, "available_at")
-    _require_basis(row.availability_basis, available_at, "available_at")
+    _require_basis(row.availability_basis, available_at, "available_at", OBSERVATION_BASES)
     _require_text(row.source_ref, "source_ref")
     if row.vintage not in VINTAGES:
         raise StoreError(f"vintage must be one of {', '.join(VINTAGES)}")
     if row.source_kind not in SOURCE_KINDS:
         raise StoreError(f"source_kind must be one of {', '.join(SOURCE_KINDS)}")
+    is_forward = row.source_kind == FORWARD_COLLECTED
+    if is_forward != (row.availability_basis == COLLECTOR_FETCH_TIME):
+        raise StoreError(
+            f"source_kind {FORWARD_COLLECTED} and availability_basis {COLLECTOR_FETCH_TIME} "
+            "go together: neither is valid without the other"
+        )
+    if is_forward and row.vintage != "first_reported":
+        raise StoreError("a forward-collected observation must have vintage first_reported")
     return row, row.value.quantize(_VALUE_QUANTUM)
 
 
@@ -143,7 +172,7 @@ def _check_event(row: RevealEventIn) -> RevealEventIn:
     event_at = _require_utc_instant(row.event_at, "event_at")
     if event_at.microsecond != 0:
         raise StoreError("event_at must be a whole second")
-    _require_basis(row.availability_basis, event_at, "event_at")
+    _require_basis(row.availability_basis, event_at, "event_at", AVAILABILITY_BASES)
     _require_text(row.source_ref, "source_ref")
     return row
 
@@ -164,6 +193,22 @@ def reveal_event_content_hash(row: RevealEventIn) -> str:
 
 def _require_ingested_at(ingested_at: object) -> datetime:
     return _require_utc_instant(ingested_at, "ingested_at")
+
+
+def _check_forward_lag(row: ObservationIn, stamp: datetime) -> None:
+    """A forward row can be neither future-dated nor back-dated (T-02-04)."""
+    if row.source_kind != FORWARD_COLLECTED:
+        return
+    lag = stamp - row.available_at.astimezone(UTC)
+    if lag < timedelta(0):
+        raise StoreError(
+            "forward-collected available_at is after ingested_at (future-dated availability)"
+        )
+    if lag > FORWARD_MAX_INGEST_LAG:
+        raise StoreError(
+            "forward-collected ingested_at is more than 30 minutes after available_at "
+            "(back-dated availability)"
+        )
 
 
 def ensure_series(
@@ -214,6 +259,8 @@ def insert_observations(
     """
     stamp = _require_ingested_at(ingested_at)
     hashed = [(row, observation_content_hash(row)) for row in rows]
+    for row, _ in hashed:
+        _check_forward_lag(row, stamp)
     keys = sorted({row.series_key for row, _ in hashed})
     if not keys:
         return 0
@@ -293,6 +340,8 @@ def insert_reveal_events(
 
 __all__ = [
     "EVENT_KINDS",
+    "FORWARD_COLLECTED",
+    "FORWARD_MAX_INGEST_LAG",
     "SOURCE_KINDS",
     "VINTAGES",
     "ObservationIn",

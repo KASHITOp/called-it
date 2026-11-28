@@ -10,6 +10,9 @@ rules and backtest cutoffs:
 - ``exchange_timestamp``: the stored dissemination time, unchanged.
 - ``rule:date_eod_ist``: the stored value is the late bound ``D 23:59:59 IST`` (D-24); the
   early bound is that IST date at ``00:00:00 IST`` (D-27).
+- ``collector_fetch_time``: valid for forward-collected observations only (Phase 2, D-10). The
+  stored instant is the moment the collector fetched the value, so it is returned unchanged.
+  Reveal events and seed CSV rows never use it: they validate against ``AVAILABILITY_BASES``.
 
 These are pure functions with no I/O and no wall clock, except ``reveal_calendar``, which reads
 stored events only through the point-in-time reader it is given.
@@ -26,6 +29,11 @@ from calledit_data.calendar.tz import IST, date_start_ist_utc, to_utc
 
 AvailabilityBasis = Literal["exchange_timestamp", "rule:date_eod_ist"]
 AVAILABILITY_BASES: tuple[str, ...] = ("exchange_timestamp", "rule:date_eod_ist")
+
+# Forward collection (D-10): available_at is the real fetch time. This basis is valid for
+# observations only; AVAILABILITY_BASES (reveal events, the seed loader) is deliberately unchanged.
+COLLECTOR_FETCH_TIME = "collector_fetch_time"
+OBSERVATION_BASES: tuple[str, ...] = (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME)
 
 _EOD = time(23, 59, 59)
 
@@ -49,7 +57,7 @@ def event_early_bound(event_at_utc: datetime, availability_basis: str) -> dateti
     basis and the value disagree, and raises rather than guessing.
     """
     event = to_utc(event_at_utc)
-    if availability_basis == "exchange_timestamp":
+    if availability_basis in ("exchange_timestamp", COLLECTOR_FETCH_TIME):
         return event
     if availability_basis == "rule:date_eod_ist":
         local = event.astimezone(IST)
@@ -61,7 +69,7 @@ def event_early_bound(event_at_utc: datetime, availability_basis: str) -> dateti
         return date_start_ist_utc(local.date())
     raise ValueError(
         f"unknown availability_basis {availability_basis!r} "
-        f"(expected one of {', '.join(AVAILABILITY_BASES)})"
+        f"(expected one of {', '.join(OBSERVATION_BASES)})"
     )
 
 
