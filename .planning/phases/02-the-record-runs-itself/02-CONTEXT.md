@@ -122,4 +122,4 @@ D-01 governs LIVE locks only. A schedule event may run lock.yml when explicit in
 2. Production final-lock callers hard-code `mode=live`. The scheduled rehearsal uses a separate temporary caller (02-14) that is deleted before go-live. A production caller is never switched to rehearsal.
 3. The watchdog alerts if any production lock caller is missing, disabled, or not set to live.
 
-**Plan impact (not yet reflected in the plans):** 02-08 needs the guardrail-1 test; 02-09 needs a hard-coded `mode: live` assertion on the production callers; 02-10/02-11 need the guardrail-3 watchdog check. Add these before or at execution.
+**Carried by plans:** 02-08 (guardrail 1: rehearsal-isolation proof), 02-09 (guardrail 2: production callers hard-code `mode: live`), 02-10 (guardrail 3: lock-caller evaluator) and 02-11 (guardrail 3: watchdog wiring and alert).
