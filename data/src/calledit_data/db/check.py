@@ -14,6 +14,7 @@ from sqlalchemy.engine import make_url
 
 from calledit_data.db.engine import make_engine
 from calledit_data.db.schema import (
+    COLLECTOR_SQLITE_TRIGGERS,
     PG_PROTECTED_TABLES,
     PG_REQUIRED_TRIGGERS,
     PREDICTIONS_SQLITE_TRIGGERS,
@@ -21,8 +22,10 @@ from calledit_data.db.schema import (
 )
 from calledit_data.db.settings import Settings
 
-# The ledger triggers (0001) and the point-in-time store triggers (0002).
-REQUIRED_SQLITE_TRIGGERS = PREDICTIONS_SQLITE_TRIGGERS + STORE_SQLITE_TRIGGERS
+# The ledger triggers (0001), the point-in-time store triggers (0002) and the run log (0003).
+REQUIRED_SQLITE_TRIGGERS = (
+    PREDICTIONS_SQLITE_TRIGGERS + STORE_SQLITE_TRIGGERS + COLLECTOR_SQLITE_TRIGGERS
+)
 REQUIRED_PG_TRIGGERS = PG_REQUIRED_TRIGGERS
 
 

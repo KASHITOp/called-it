@@ -75,10 +75,18 @@ def run(conn: FakeConnection) -> DbCheckReport:
 
 
 def test_required_triggers_cover_every_table_and_both_kinds() -> None:
-    assert PG_PROTECTED_TABLES == ("predictions", "series", "observations", "reveal_events")
-    assert len(PG_REQUIRED_TRIGGERS) == 8
+    assert PG_PROTECTED_TABLES == (
+        "predictions",
+        "series",
+        "observations",
+        "reveal_events",
+        "collector_runs",
+    )
+    assert len(PG_REQUIRED_TRIGGERS) == 10
     assert "predictions_no_update_delete" in PG_REQUIRED_TRIGGERS
     assert "reveal_events_no_truncate" in PG_REQUIRED_TRIGGERS
+    assert "collector_runs_no_update_delete" in PG_REQUIRED_TRIGGERS
+    assert "collector_runs_no_truncate" in PG_REQUIRED_TRIGGERS
 
 
 def test_healthy_database_is_ok() -> None:
@@ -86,7 +94,7 @@ def test_healthy_database_is_ok() -> None:
     assert report.ok
     assert "replication_role: ok" in report.lines
     assert "anon_usage: ok" in report.lines
-    assert len(report.lines) == 8 + 1 + 4 + 2
+    assert len(report.lines) == 10 + 1 + 5 + 2
     assert all(line.endswith(": ok") for line in report.lines)
 
 
