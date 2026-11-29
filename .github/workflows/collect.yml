@@ -1,0 +1,102 @@
+# The forward collector (DATA-08, D-10): fetches the forward-only signals (Apple chart and rating
+# counts, Play app details, careers decisions) and appends one run-log row per subject.
+#
+# Forward data is unrecoverable once a day is lost, so nothing here retries, catches up or carries a
+# value forward (D-13). A source that fails is an honest failed row plus a red run (exit 3); the
+# other sources' rows and every run row are still written.
+#
+# Triggers: workflow_dispatch (a person, rehearsal by default) and, once Plan 02-07 Task 2 has
+# landed after a rehearsal, a daily schedule at 02:00 UTC (07:30 IST).
+#
+# mode=rehearsal (the dispatch default) writes ONLY to the calledit_rehearsal schema.
+# mode=live writes the calledit schema. A person confirms it with confirm_live == LIVE; a schedule
+# event needs only the main ref. Either way live runs only on refs/heads/main.
+#
+# This workflow never writes the repository: read-only permissions, no git push, no ledger
+# directory, no issue. Its concurrency group is its own (never the ledger one), so a long lock can
+# never block or be blocked by a collection.
+#
+# Security: workflow inputs reach the shell only through env: variables, never through ${{ }}
+# inside run:. DATABASE_URL is set only in step-level env of the two steps that need it, and
+# nothing here enables shell tracing, so it is never printed.
+name: collect
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "rehearsal writes only the scratch schema; live writes the real schema"
+        type: choice
+        options: [rehearsal, live]
+        default: rehearsal
+      confirm_live:
+        description: "Type LIVE to allow mode=live"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  collect:
+    name: collect forward (${{ inputs.mode || 'schedule' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'live') || 'rehearsal' }}
+      CONFIRM_LIVE: ${{ inputs.confirm_live }}
+      EVENT: ${{ github.event_name }}
+      GIT_REF: ${{ github.ref }}
+    steps:
+      - name: Guard
+        run: |
+          export LC_ALL=C
+          if [ "$MODE" != "rehearsal" ] && [ "$MODE" != "live" ]; then
+            echo "mode must be rehearsal or live"; exit 1
+          fi
+          if [ "$MODE" = "live" ]; then
+            if [ "$EVENT" != "schedule" ] && [ "$CONFIRM_LIVE" != "LIVE" ]; then
+              echo "mode=live requires confirm_live == LIVE"; exit 1
+            fi
+            if [ "$GIT_REF" != "refs/heads/main" ]; then
+              echo "mode=live runs only on refs/heads/main"; exit 1
+            fi
+          fi
+          echo "resolved: event=$EVENT mode=$MODE"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv sync --locked
+
+      - name: Select the target schema
+        run: echo "CALLEDIT_ENV=$MODE" >> "$GITHUB_ENV"
+
+      - name: Migrate and self-check the database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          uv run alembic upgrade head
+          uv run nowcast db check
+
+      - name: Collect the forward signals and show the run log
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set +e
+          uv run nowcast collect --forward
+          code=$?
+          uv run nowcast runs --limit 30
+          runs_code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then exit "$code"; fi
+          exit "$runs_code"
