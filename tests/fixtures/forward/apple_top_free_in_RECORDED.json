@@ -1,0 +1,911 @@
+{
+ "feed": {
+  "title": "Top Free Apps",
+  "id": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps.json",
+  "author": {
+   "name": "Apple",
+   "url": "https://www.apple.com/"
+  },
+  "links": [
+   {
+    "self": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps.json"
+   }
+  ],
+  "copyright": "Copyright © 2026 Apple Inc. All rights reserved.",
+  "country": "in",
+  "icon": "https://www.apple.com/favicon.ico",
+  "updated": "Sun, 29 Nov 2026 00:58:06 +0000",
+  "results": [
+   {
+    "artistName": "Instagram, Inc.",
+    "id": "6738967378",
+    "name": "Edits: Video Editor",
+    "releaseDate": "2025-04-22",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f0/45/04/f0450488-e442-3283-ea39-0ce9930ae301/Prod-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/edits-video-editor/id6738967378"
+   },
+   {
+    "artistName": "OpenAI OpCo, LLC",
+    "id": "6448311069",
+    "name": "ChatGPT",
+    "releaseDate": "2023-05-25",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/04/d8/a7/04d8a7fa-77ca-bf40-12e4-5f32c94b8824/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/chatgpt/id6448311069"
+   },
+   {
+    "artistName": "BUNDL TECHNOLOGIES PRIVATE LIMITED",
+    "id": "6748918399",
+    "name": "toing - Food Delivery",
+    "releaseDate": "2025-09-10",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/be/d3/a0/bed3a086-486e-4864-fb6f-d9bc51a1642a/toingAppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/toing-food-delivery/id6748918399"
+   },
+   {
+    "artistName": "Roppen Transportation Services Private Limited",
+    "id": "1198464606",
+    "name": "Rapido: Bike-Taxi, Auto & Cabs",
+    "releaseDate": "2017-02-10",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/24/c1/04/24c104fc-936c-f7d9-fa9e-7e73b2aed15f/AppIcon-0-1x_U007emarketing-0-8-0-85-220-0.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/rapido-bike-taxi-auto-cabs/id1198464606"
+   },
+   {
+    "artistName": "Google",
+    "id": "6477489729",
+    "name": "Google Gemini",
+    "releaseDate": "2024-11-13",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/00/42/70/0042705c-df7a-cff7-d36e-bc19b959ee3e/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-0-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/google-gemini/id6477489729"
+   },
+   {
+    "artistName": "BLINK COMMERCE PRIVATE LIMITED",
+    "id": "960335206",
+    "name": "Blinkit: Groceries & more",
+    "releaseDate": "2015-03-04",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4a/84/b4/4a84b4aa-3ff6-2950-1be2-e4b4557468e1/AppIcon-0-0-1x_U007ephone-0-1-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/blinkit-groceries-more/id960335206"
+   },
+   {
+    "artistName": "Google",
+    "id": "585027354",
+    "name": "Google Maps",
+    "releaseDate": "2012-12-13",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/17/f6/2f/17f62fbc-d010-5a9e-e5ce-a2a3e4b7ab8b/maps_2025-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-0-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/google-maps/id585027354"
+   },
+   {
+    "artistName": "FSN E-COMMERCE VENTURES PRIVATE LIMITED",
+    "id": "1022363908",
+    "name": "Nykaa – Makeup/Beauty Shopping",
+    "releaseDate": "2015-08-05",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/37/f0/0c/37f00ce6-9d7b-98e9-a1bd-ddaa75d29270/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/nykaa-makeup-beauty-shopping/id1022363908"
+   },
+   {
+    "artistName": "Meesho Inc.",
+    "id": "1457958492",
+    "name": "Meesho: Online Shopping",
+    "releaseDate": "2019-10-22",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/9d/e9/e7/9de9e782-924d-db33-2946-dda620e2fb4d/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/meesho-online-shopping/id1457958492"
+   },
+   {
+    "artistName": "FSN E-COMMERCE VENTURES PRIVATE LIMITED",
+    "id": "1423089781",
+    "name": "Nykaa Man-Men's Shopping App",
+    "releaseDate": "2018-10-30",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ba/eb/a1/baeba161-821d-1c58-a1c5-d5631e5402f7/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [],
+    "url": "https://apps.apple.com/in/app/nykaa-man-mens-shopping-app/id1423089781"
+   },
+   {
+    "artistName": "myntra.com",
+    "id": "907394059",
+    "name": "Myntra - Fashion Shopping App",
+    "releaseDate": "2014-08-15",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/8d/14/fa/8d14fa91-6289-e1ec-4b89-b91f6fba9f8b/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/myntra-fashion-shopping-app/id907394059"
+   },
+   {
+    "artistName": "ENVOGUE STYLES GLOBAL LLP",
+    "id": "6476902707",
+    "name": "Savana - UK Fashion",
+    "releaseDate": "2024-03-12",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7e/13/23/7e132330-77ac-48d4-8411-480ae8343679/Assets_savana_in-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/savana-uk-fashion/id6476902707"
+   },
+   {
+    "artistName": "FSN E-COMMERCE VENTURES PRIVATE LIMITED",
+    "id": "1439872423",
+    "name": "Nykaa Fashion - Shopping App",
+    "releaseDate": "2018-12-06",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/75/82/e9/7582e917-42a2-41c3-dfd4-c146e5766f0b/AppIcon-0-0-1x_U007emarketing-0-6-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/nykaa-fashion-shopping-app/id1439872423"
+   },
+   {
+    "artistName": "Anthropic PBC",
+    "id": "6473753684",
+    "name": "Claude by Anthropic",
+    "releaseDate": "2024-05-01",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/dd/20/d6/dd20d632-fc93-aa7f-ebfb-3ef74468496b/AppIcon-0-0-1x_U007epad-0-0-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     },
+     {
+      "genreId": "6000",
+      "name": "Business",
+      "url": "https://itunes.apple.com/in/genre/id6000"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/claude-by-anthropic/id6473753684"
+   },
+   {
+    "artistName": "Zomato Media Pvt. Ltd.",
+    "id": "434613896",
+    "name": "Zomato: Food Delivery & Dining",
+    "releaseDate": "2011-05-24",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c8/fc/10/c8fc1011-5891-408a-2dd2-52ce7b914f63/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6023",
+      "name": "Food & Drink",
+      "url": "https://itunes.apple.com/in/genre/id6023"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/zomato-food-delivery-dining/id434613896"
+   },
+   {
+    "artistName": "Flipkart Internet Private Limited",
+    "id": "742044692",
+    "name": "Flipkart - Online Shopping App",
+    "releaseDate": "2013-11-24",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/12/64/3a/12643af2-fb58-50bd-7e1e-0a66d0c98b7e/AppIcon-fk-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/flipkart-online-shopping-app/id742044692"
+   },
+   {
+    "artistName": "AMZN Mobile LLC",
+    "id": "1478350915",
+    "name": "Amazon India Shop, Pay, miniTV",
+    "releaseDate": "2020-01-23",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/df/f0/dc/dff0dc57-57f9-c83e-9a0e-3bfcfcd80c05/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/amazon-india-shop-pay-minitv/id1478350915"
+   },
+   {
+    "artistName": "Google",
+    "id": "6738965857",
+    "name": "Where is My Train - by Google",
+    "releaseDate": "2025-06-16",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/b6/92/5c/b6925c33-da0c-8a8f-b5a9-a0954f51d7b4/AppIcon-0-0-1x_U007emarketing-0-0-0-6-0-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6003",
+      "name": "Travel",
+      "url": "https://itunes.apple.com/in/genre/id6003"
+     },
+     {
+      "genreId": "6010",
+      "name": "Navigation",
+      "url": "https://itunes.apple.com/in/genre/id6010"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/where-is-my-train-by-google/id6738965857"
+   },
+   {
+    "artistName": "H&M",
+    "id": "834465911",
+    "name": "H&M",
+    "releaseDate": "2018-03-14",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/72/67/14/72671461-976c-def7-0a7c-5cab925e0e9f/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/h-m/id834465911"
+   },
+   {
+    "artistName": "Orage Digital Private Limited",
+    "id": "6755683086",
+    "name": "Capability Passport",
+    "releaseDate": "2025-12-03",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3d/a6/7a/3da67a6a-1f9f-0dad-e029-f3962f8a35ff/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6017",
+      "name": "Education",
+      "url": "https://itunes.apple.com/in/genre/id6017"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/capability-passport/id6755683086"
+   },
+   {
+    "artistName": "Ubiquiti Labs, LLC",
+    "id": "1343581380",
+    "name": "VN: Photo & Video Editor",
+    "releaseDate": "2018-04-22",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/a2/a7/1e/a2a71e4b-0568-92e7-d9e5-0f0eb67c3d2e/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6008",
+      "name": "Photo & Video",
+      "url": "https://itunes.apple.com/in/genre/id6008"
+     },
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/vn-photo-video-editor/id1343581380"
+   },
+   {
+    "artistName": "Uber Technologies, Inc.",
+    "id": "368677368",
+    "name": "Uber: Rides, eats, and more",
+    "releaseDate": "2010-05-21",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e6/7a/fd/e67afd4d-c5be-bf2c-b34f-af6ea4d46b82/AppIcon-0-0-1x_U007emarketing-0-8-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6003",
+      "name": "Travel",
+      "url": "https://itunes.apple.com/in/genre/id6003"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/uber-rides-eats-and-more/id368677368"
+   },
+   {
+    "artistName": "Google",
+    "id": "284815942",
+    "name": "Google - More ways to search",
+    "releaseDate": "2019-02-12",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/6e/57/23/6e5723af-4edb-7971-583f-5e8f21291082/SuperG_ios26-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-0-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6002",
+      "name": "Utilities",
+      "url": "https://itunes.apple.com/in/genre/id6002"
+     },
+     {
+      "genreId": "6006",
+      "name": "Reference",
+      "url": "https://itunes.apple.com/in/genre/id6006"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/google-more-ways-to-search/id284815942"
+   },
+   {
+    "artistName": "Meta Platforms, Inc.",
+    "id": "284882215",
+    "name": "Facebook",
+    "releaseDate": "2019-02-05",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/91/89/b1/9189b13c-0c43-53f8-19d8-ad683fb6d420/Icon-Production-0-0-1x_U007epad-0-1-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6005",
+      "name": "Social Networking",
+      "url": "https://itunes.apple.com/in/genre/id6005"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/facebook/id284882215"
+   },
+   {
+    "artistName": "Bharti Airtel Ltd.",
+    "id": "543184334",
+    "name": "Airtel App: Recharge & Bank",
+    "releaseDate": "2012-09-06",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f2/07/82/f20782a5-6d69-34a6-1c68-444bec1b3c1f/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     },
+     {
+      "genreId": "6002",
+      "name": "Utilities",
+      "url": "https://itunes.apple.com/in/genre/id6002"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/airtel-app-recharge-bank/id543184334"
+   },
+   {
+    "artistName": "Instagram, Inc.",
+    "id": "6446901002",
+    "name": "Threads",
+    "releaseDate": "2023-07-05",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7d/a0/95/7da09558-b065-df5f-6d00-2d75f7e1b1cd/Prod-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6005",
+      "name": "Social Networking",
+      "url": "https://itunes.apple.com/in/genre/id6005"
+     },
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/threads/id6446901002"
+   },
+   {
+    "artistName": "BUNDL TECHNOLOGIES PRIVATE LIMITED",
+    "id": "989540920",
+    "name": "Swiggy: Food Instamart Dineout",
+    "releaseDate": "2015-05-12",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/69/d6/8a/69d68a8f-27f1-71e5-ee27-ae1eae52be54/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6023",
+      "name": "Food & Drink",
+      "url": "https://itunes.apple.com/in/genre/id6023"
+     },
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/swiggy-food-instamart-dineout/id989540920"
+   },
+   {
+    "artistName": "JIOSTAR INDIA PRIVATE LIMITED",
+    "id": "934459219",
+    "name": "JioHotstar",
+    "releaseDate": "2015-01-08",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3a/b0/d2/3ab0d218-cc4c-87c3-3a25-30b29d39e538/AppIcon-IN-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     },
+     {
+      "genreId": "6004",
+      "name": "Sports",
+      "url": "https://itunes.apple.com/in/genre/id6004"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/jiohotstar/id934459219"
+   },
+   {
+    "artistName": "SONY PICTURES NETWORKS INDIA PVT LTD",
+    "id": "587794258",
+    "name": "Sony LIV",
+    "releaseDate": "2012-12-27",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f9/ee/e1/f9eee14c-24ff-c74a-169b-e01c0a6e9a30/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     },
+     {
+      "genreId": "6008",
+      "name": "Photo & Video",
+      "url": "https://itunes.apple.com/in/genre/id6008"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/sony-liv/id587794258"
+   },
+   {
+    "artistName": "Google",
+    "id": "535886823",
+    "name": "Google Chrome",
+    "releaseDate": "2012-06-28",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/40/9f/f2/409ff2f3-6b72-3b9f-fa48-26f3d27b3324/AppIcon-0-0-1x_U007epad-0-0-0-1-0-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6002",
+      "name": "Utilities",
+      "url": "https://itunes.apple.com/in/genre/id6002"
+     },
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/google-chrome/id535886823"
+   },
+   {
+    "artistName": "UIDAI",
+    "id": "6744029871",
+    "name": "Aadhaar",
+    "releaseDate": "2025-09-23",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/ef/02/d3/ef02d368-8556-b8c7-d9a3-57306598ea54/AppIcon-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6002",
+      "name": "Utilities",
+      "url": "https://itunes.apple.com/in/genre/id6002"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/aadhaar/id6744029871"
+   },
+   {
+    "artistName": "JIO PLATFORMS LIMITED",
+    "id": "1074964262",
+    "name": "MyJio: For Everything Jio",
+    "releaseDate": "2016-05-26",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ea/3c/8a/ea3c8a22-8692-5250-eeb4-af6dc387a7fe/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/myjio-for-everything-jio/id1074964262"
+   },
+   {
+    "artistName": "National e-Governance Division",
+    "id": "1320618078",
+    "name": "DigiLocker",
+    "releaseDate": "2018-03-28",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/46/46/85/464685c2-ba05-446f-1383-296e55f6a814/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/digilocker/id1320618078"
+   },
+   {
+    "artistName": "Reliance Retail Private Limited",
+    "id": "1113425372",
+    "name": "AJIO Online Shopping App",
+    "releaseDate": "2016-09-03",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/72/87/cb/7287cbb0-a56c-ae5e-68a2-3a7ce49eb6fe/AppIcon-0-0-1x_U007emarketing-0-10-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/ajio-online-shopping-app/id1113425372"
+   },
+   {
+    "artistName": "Spotify",
+    "id": "324684580",
+    "name": "Spotify: Music and Podcasts",
+    "releaseDate": "2019-03-06",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ce/b5/1c/ceb51c33-0a63-56fb-db99-5d345728ae9e/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6011",
+      "name": "Music",
+      "url": "https://itunes.apple.com/in/genre/id6011"
+     },
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/spotify-music-and-podcasts/id324684580"
+   },
+   {
+    "artistName": "STORYMATRIX PTE. LTD.",
+    "id": "6445905219",
+    "name": "DramaBox - Stream Drama Shorts",
+    "releaseDate": "2023-04-18",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/3b/de/f6/3bdef618-7e9d-7dad-cace-1ea999e08e5e/AppIcon-0-0-1x_U007ephone-0-1-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/dramabox-stream-drama-shorts/id6445905219"
+   },
+   {
+    "artistName": "KIRANAKART TECHNOLOGIES PRIVATE LIMITED",
+    "id": "1575323645",
+    "name": "Zepto: Groceries in minutes",
+    "releaseDate": "2021-07-11",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/02/af/f1/02aff173-f464-0dc3-333b-b86414bf8f94/Default-0-0-1x_U007emarketing-0-7-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6023",
+      "name": "Food & Drink",
+      "url": "https://itunes.apple.com/in/genre/id6023"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/zepto-groceries-in-minutes/id1575323645"
+   },
+   {
+    "artistName": "Telegram FZ-LLC",
+    "id": "686449807",
+    "name": "Telegram Messenger",
+    "releaseDate": "2013-08-14",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/2f/1b/e8/2f1be808-3e4c-9edc-7ab6-3508a48aac84/Telegram-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6005",
+      "name": "Social Networking",
+      "url": "https://itunes.apple.com/in/genre/id6005"
+     },
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/telegram-messenger/id686449807"
+   },
+   {
+    "artistName": "Snap, Inc.",
+    "id": "447188370",
+    "name": "Snapchat: Chat with friends",
+    "releaseDate": "2011-07-13",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/05/42/80/054280f8-ddad-c9f4-85cc-8f23ebb99850/AppIcon-0-0-1x_U007epad-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6008",
+      "name": "Photo & Video",
+      "url": "https://itunes.apple.com/in/genre/id6008"
+     },
+     {
+      "genreId": "6005",
+      "name": "Social Networking",
+      "url": "https://itunes.apple.com/in/genre/id6005"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/snapchat-chat-with-friends/id447188370"
+   },
+   {
+    "artistName": "Centre for Railway Information Systems",
+    "id": "6473384334",
+    "name": "RailOne",
+    "releaseDate": "2025-06-30",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3d/8f/ab/3d8fabfb-ace9-fe4f-835c-db11014b65bf/AppIcon-0-0-1x_U007emarketing-0-11-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6003",
+      "name": "Travel",
+      "url": "https://itunes.apple.com/in/genre/id6003"
+     },
+     {
+      "genreId": "6002",
+      "name": "Utilities",
+      "url": "https://itunes.apple.com/in/genre/id6002"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/railone/id6473384334"
+   },
+   {
+    "artistName": "Swiggy Instamart Private Limited",
+    "id": "6738619733",
+    "name": "Instamart: Groceries & more",
+    "releaseDate": "2025-01-09",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/de/eb/b8/deebb815-e753-46d8-e0b3-a5607b74e078/AppIcon_Instamart-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     },
+     {
+      "genreId": "6023",
+      "name": "Food & Drink",
+      "url": "https://itunes.apple.com/in/genre/id6023"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/instamart-groceries-more/id6738619733"
+   },
+   {
+    "artistName": "Google",
+    "id": "422689480",
+    "name": "Gmail - Email by Google",
+    "releaseDate": "2011-11-02",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/36/97/b1/3697b194-6d14-e11a-79d4-9b953dbc8c29/gmail_2026_ios-0-0-1x_U007epad-0-0-0-1-0-0-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6007",
+      "name": "Productivity",
+      "url": "https://itunes.apple.com/in/genre/id6007"
+     },
+     {
+      "genreId": "6005",
+      "name": "Social Networking",
+      "url": "https://itunes.apple.com/in/genre/id6005"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/gmail-email-by-google/id422689480"
+   },
+   {
+    "artistName": "Paytm Mobile Solutions",
+    "id": "473941634",
+    "name": "Paytm: Secure UPI Payments",
+    "releaseDate": "2011-10-24",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/67/a5/f8/67a5f8d0-f7ae-043e-8807-59d9eedf7739/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6015",
+      "name": "Finance",
+      "url": "https://itunes.apple.com/in/genre/id6015"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/paytm-secure-upi-payments/id473941634"
+   },
+   {
+    "artistName": "Resfeber Labs Pvt. Ltd.",
+    "id": "1109398410",
+    "name": "Porter - Logistics Service App",
+    "releaseDate": "2016-05-04",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/14/a6/54/14a654ad-d89f-9f6a-81ba-96f2d1f5d15d/AppIcon-0-0-1x_U007emarketing-0-7-0-sRGB-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6003",
+      "name": "Travel",
+      "url": "https://itunes.apple.com/in/genre/id6003"
+     },
+     {
+      "genreId": "6000",
+      "name": "Business",
+      "url": "https://itunes.apple.com/in/genre/id6000"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/porter-logistics-service-app/id1109398410"
+   },
+   {
+    "artistName": "Trent Limited",
+    "id": "1536381692",
+    "name": "Westside",
+    "releaseDate": "2020-12-13",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/33/16/5f/33165f4f-4923-7b57-c82d-bb00c8bd2e2f/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6024",
+      "name": "Shopping",
+      "url": "https://itunes.apple.com/in/genre/id6024"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/westside/id1536381692"
+   },
+   {
+    "artistName": "Netflix, Inc.",
+    "id": "363590051",
+    "name": "Netflix",
+    "releaseDate": "2016-01-06",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/4d/5d/8d/4d5d8d1d-8455-6c65-a256-f41ac98a2419/AppIcon-0-0-1x_U007epad-0-1-0-sRGB-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     },
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/netflix/id363590051"
+   },
+   {
+    "artistName": "Life Insurance Corporation of India",
+    "id": "6740513802",
+    "name": "My LIC",
+    "releaseDate": "2025-09-04",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/45/ce/56/45ce56cd-f348-13a1-d6f2-4eb7f4fd6991/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6015",
+      "name": "Finance",
+      "url": "https://itunes.apple.com/in/genre/id6015"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/my-lic/id6740513802"
+   },
+   {
+    "artistName": "PHONEPE LIMITED",
+    "id": "1170055821",
+    "name": "PhonePe UPI, Payment, Recharge",
+    "releaseDate": "2017-01-16",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/c4/e6/03/c4e603b6-f240-0550-0753-3f3d3be26eb7/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6015",
+      "name": "Finance",
+      "url": "https://itunes.apple.com/in/genre/id6015"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/phonepe-upi-payment-recharge/id1170055821"
+   },
+   {
+    "artistName": "Zomato Media Pvt. Ltd.",
+    "id": "6670536058",
+    "name": "District: Movies Events Dining",
+    "releaseDate": "2024-11-15",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1d/50/d9/1d50d98e-1b21-c337-d377-367a879a73c0/AppIcon26-0-0-1x_U007ephone-0-0-0-1-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     },
+     {
+      "genreId": "6016",
+      "name": "Entertainment",
+      "url": "https://itunes.apple.com/in/genre/id6016"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/district-movies-events-dining/id6670536058"
+   },
+   {
+    "artistName": "Pinterest, Inc.",
+    "id": "429047995",
+    "name": "Pinterest: Lifestyle Ideas",
+    "releaseDate": "2011-04-28",
+    "kind": "apps",
+    "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/00/a2/1f/00a21fdb-ad53-0307-47e9-d267233ea0d1/AppIcon-0-0-1x_U007epad-0-1-0-0-0-85-220.png/100x100bb.png",
+    "genres": [
+     {
+      "genreId": "6012",
+      "name": "Lifestyle",
+      "url": "https://itunes.apple.com/in/genre/id6012"
+     },
+     {
+      "genreId": "6008",
+      "name": "Photo & Video",
+      "url": "https://itunes.apple.com/in/genre/id6008"
+     }
+    ],
+    "url": "https://apps.apple.com/in/app/pinterest-lifestyle-ideas/id429047995"
+   }
+  ]
+ }
+}
