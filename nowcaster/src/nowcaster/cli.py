@@ -49,6 +49,7 @@ from nowcaster.ledger.chain import ForkError, RecordError
 from nowcaster.ledger.export import ExportError, export_ledger
 from nowcaster.ledger.head import HeadError, read_head_line, write_head_bytes
 from nowcaster.lock import LockKind, run_lock
+from nowcaster.official import LEDGER_FILE, OfficialCall, OfficialError, derive, load_ledger
 from nowcaster.rules import RulesError, append_rules_record
 from nowcaster.universe import Break, Company, Universe, UniverseError, load_universe
 
@@ -398,6 +399,70 @@ def predict(
     if report.message:
         typer.echo(f"predict: {report.message}", err=True)
     raise typer.Exit(report.exit_code)
+
+
+def _official_line(call: OfficialCall) -> str:
+    if call.official is None:
+        return f"{call.ticker} {call.quarter} NO OFFICIAL CALL (counts as a published miss)"
+    p = call.official.payload
+    return (
+        f"{call.ticker} {call.quarter} OFFICIAL seq={call.official.seq} "
+        f"locked_at={p['locked_at']} point_inr_cr={p['point_inr_cr']} "
+        f"model_version={p['model_version']} lock_kind={p['lock_kind']} rules_seq={p['rules_seq']}"
+    )
+
+
+@app.command("official")
+def official(
+    quarter: Annotated[str, typer.Option("--quarter", help="Fiscal quarter, e.g. Q3FY27.")],
+    ledger_dir: Annotated[
+        Path, typer.Option("--ledger-dir", help="Directory holding ledger.jsonl.")
+    ] = Path("ledger"),
+) -> None:
+    """Derive each enabled company's official call from the public ledger (never stored)."""
+    try:
+        fq = FiscalQuarter.parse(quarter)
+    except ValueError as exc:
+        typer.echo(f"official: refused: {exc}", err=True)
+        raise typer.Exit(2) from None
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "official")
+    try:
+        records = load_ledger(ledger_dir / LEDGER_FILE)
+    except OfficialError as exc:
+        typer.echo(f"official: refused: {exc}", err=True)
+        raise typer.Exit(1) from None
+    companies = loaded.enabled()
+    engine, note = _open_store(settings)
+    reveal_at: dict[str, datetime | None] = {}
+    try:
+        if engine is not None:
+            reader = PointInTimeReader(engine, now_utc(), "live")
+            for company in companies:
+                cal = reveal_calendar(reader, company.ticker, fq, company.reveal_offset_days)
+                reveal_at[company.ticker] = cal.reveal_at
+    except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
+        typer.echo(f"official: failed reading reveal events ({type(exc).__name__})", err=True)
+        raise typer.Exit(1) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    head = records[-1]
+    typer.echo(f"quarter: {fq.label}")
+    typer.echo(f"ledger: {len(records)} record(s), head seq {head.seq} hash {head.hash} (chain ok)")
+    if engine is None:
+        typer.echo("reveal events consulted: none")
+        typer.echo(f"note: {note}; only the earliest plausible reveal applies")
+    else:
+        known = sum(1 for value in reveal_at.values() if value is not None)
+        typer.echo(f"reveal events consulted: {known} of {len(companies)} company(ies) have one")
+    for call in derive(records, [c.ticker for c in companies], fq, reveal_at):
+        typer.echo(_official_line(call))
+        if len(call.per_model) > 1:
+            models = ", ".join(f"{m}=seq {r.seq}" for m, r in sorted(call.per_model.items()))
+            typer.echo(f"  per_model: {models} (headline is the overall last valid lock)")
+        for text in call.notes:
+            typer.echo(f"  note: {text}")
 
 
 @seed_app.command("load")
