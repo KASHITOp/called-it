@@ -12,8 +12,17 @@ checked against the ledger, never against the run history.
 
 Everything wrong is an alert. There is no warning level: an alert fails the run (D-06). A check
 that could not be evaluated because its input is missing appears in the notes and, where the
-missing input is itself a fault (an unreachable database, an unreadable ledger), as an alert, so a
-missing input never reads as green.
+missing input is itself a fault (an unreachable database, an unreadable ledger, a production lock
+caller that cannot be read), as an alert, so a missing input never reads as green.
+
+Two guards protect the D-19 rehearsal carve-out and are independent of the switch, the mode and
+the clock where stated:
+
+- ``check_lock_callers`` (guardrail 3): each production lock caller must exist, be active and call
+  ``lock.yml`` with the literal ``mode: live``. A caller switched to rehearsal would keep every
+  other check green while the official lock went to the scratch ledger.
+- ``check_rehearsal_callers`` (deletion backstop): once ``LOCKS_ENABLED`` is true, no rehearsal or
+  scratch caller of ``lock.yml`` may remain among the workflow files.
 
 Messages are fixed vocabulary plus tickers, sequence numbers, counts, hours, file names and
 exception class names. They never contain a URL, a host, a credential, a path or exception text,
@@ -23,9 +32,10 @@ because the report is published in a public issue.
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from nowcaster.official import LedgerRecord
 
@@ -44,9 +54,20 @@ PROOF_PENDING_AFTER = timedelta(hours=48)  # a pending proof committed more than
 MAX_WEEKS = 80  # a hard bound on the weekly loop (a bad weekly_from cannot loop for long)
 
 TRUE = "true"
+PRODUCTION_LOCK_CALLERS = ("final-lock-a.yml", "final-lock-b.yml")
+LOCK_WORKFLOW_USES = "./.github/workflows/lock.yml"
+LIVE_MODE = "live"
+ACTIVE_STATE = "active"
 
 _TS_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 _SAFE_SUBJECT = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._- *"
+_JOBS_RE = re.compile(r"jobs:\s*(#.*)?")
+_JOB_HEADER_RE = re.compile(r"[A-Za-z0-9_-]+:\s*(#.*)?")
+_WITH_RE = re.compile(r"with:\s*(#.*)?")
+_MODE_RE = re.compile(r"mode:(.*)")
+_CALLS_LOCK_RE = re.compile(
+    r"(-\s+)?uses:\s*['\"]?\./\.github/workflows/lock\.ya?ml['\"]?\s*(#.*)?"
+)
 
 
 @dataclass(frozen=True)
@@ -94,6 +115,10 @@ class WatchdogInput:
     reveals: Mapping[str, datetime]
     # the chain-checked public ledger, or None when it could not be loaded
     ledger: Sequence[LedgerRecord] | None
+    # file name -> text of each production lock caller (None: missing or unreadable)
+    lock_callers: Mapping[str, str | None]
+    # file name -> text of every workflow file (None text: unreadable); None: directory unlistable
+    workflow_files: Mapping[str, str | None] | None
     # the database: ``db_error`` is an exception class name when the query failed
     db_error: str | None = None
     db_head: HeadInfo | None = None
@@ -171,6 +196,190 @@ def _hours(delta: timedelta) -> int:
     return int(delta.total_seconds() // 3600)
 
 
+def _switch_is_true(value: str | None) -> bool:
+    """Exactly ``true``: how every workflow compares it (``[ "$LOCKS_ENABLED" != "true" ]``)."""
+    return value == TRUE
+
+
+# --- Lock-caller guard (D-19 guardrail 3) -------------------------------------------------------
+
+
+def _significant(text: str) -> list[tuple[int, str]]:
+    """``(indent, stripped line)`` for every line that is neither blank nor a comment."""
+    lines: list[tuple[int, str]] = []
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        lines.append((len(raw) - len(raw.lstrip(" ")), stripped))
+    return lines
+
+
+def _job_bodies(lines: list[tuple[int, str]]) -> list[list[tuple[int, str]]] | None:
+    """The body lines of each job under the top-level ``jobs:`` key (None when malformed)."""
+    start = next(
+        (i for i, (indent, text) in enumerate(lines) if indent == 0 and _JOBS_RE.fullmatch(text)),
+        None,
+    )
+    if start is None:
+        return None
+    block: list[tuple[int, str]] = []
+    for indent, text in lines[start + 1 :]:
+        if indent == 0:
+            break
+        block.append((indent, text))
+    if not block:
+        return None
+    job_indent = block[0][0]
+    bodies: list[list[tuple[int, str]]] = []
+    for indent, text in block:
+        if indent < job_indent:
+            return None
+        if indent == job_indent:
+            if _JOB_HEADER_RE.fullmatch(text) is None:
+                return None
+            bodies.append([])
+        else:
+            bodies[-1].append((indent, text))
+    return bodies
+
+
+def caller_mode(text: str) -> str | None:
+    """The raw ``mode`` value of the one job that calls the local ``lock.yml``, or None.
+
+    A pure, line-based reader (no YAML library). Comment lines are ignored. The job is the one
+    whose direct ``uses:`` is exactly ``./.github/workflows/lock.yml``; there must be exactly one
+    such job, with exactly one ``with:`` block holding exactly one ``mode:`` key. The value is
+    returned stripped of surrounding whitespace and otherwise untouched, so a quoted value, an
+    expression or a trailing comment is never mistaken for the bare word. Anything that cannot
+    be located (no jobs, no caller, two callers, no ``with:``, no or two ``mode`` keys) is None.
+    """
+    bodies = _job_bodies(_significant(text))
+    if bodies is None:
+        return None
+    callers = []
+    for body in bodies:
+        if not body:
+            continue
+        key_indent = body[0][0]
+        direct = [t for indent, t in body if indent == key_indent]
+        if any(t.startswith("uses:") and t[5:].strip() == LOCK_WORKFLOW_USES for t in direct):
+            callers.append(body)
+    if len(callers) != 1:
+        return None
+    body = callers[0]
+    key_indent = body[0][0]
+    withs = [
+        i for i, (indent, t) in enumerate(body) if indent == key_indent and _WITH_RE.fullmatch(t)
+    ]
+    if len(withs) != 1:
+        return None
+    block: list[tuple[int, str]] = []
+    for indent, t in body[withs[0] + 1 :]:
+        if indent <= key_indent:
+            break
+        block.append((indent, t))
+    if not block:
+        return None
+    inner = block[0][0]
+    values = [
+        match.group(1).strip()
+        for indent, t in block
+        if indent == inner and (match := _MODE_RE.fullmatch(t))
+    ]
+    return values[0] if len(values) == 1 else None
+
+
+def check_lock_callers(
+    callers: Mapping[str, str | None], states: Mapping[str, str] | None
+) -> tuple[Finding, ...]:
+    """One pass per production lock caller (D-19 guardrail 3), independent of switch, mode, clock.
+
+    ``lock_caller_missing``: the file is absent or unreadable (nothing else is said about it).
+    ``lock_caller_disabled``: its workflow state is anything but ``active`` (``unlisted`` when the
+    supplied states do not mention it). ``lock_caller_not_live``: the job calling ``lock.yml`` does
+    not carry the literal ``mode: live``. ``states`` None means "not evaluated" (the caller of this
+    function adds the note); the file checks still run.
+    """
+    findings: list[Finding] = []
+    for name in PRODUCTION_LOCK_CALLERS:
+        text = callers.get(name)
+        if text is None:
+            findings.append(
+                Finding(
+                    "lock_caller_missing",
+                    name,
+                    f"the production lock caller {name} is missing or could not be read",
+                )
+            )
+            continue
+        if states is not None:
+            state = states.get(name)
+            if state != ACTIVE_STATE:
+                shown = "unlisted" if state is None else safe_subject(state)
+                findings.append(
+                    Finding(
+                        "lock_caller_disabled",
+                        name,
+                        f"the production lock caller {name} is not active (state {shown})",
+                    )
+                )
+        if caller_mode(text) != LIVE_MODE:
+            findings.append(
+                Finding(
+                    "lock_caller_not_live",
+                    name,
+                    f"the production lock caller {name} does not call the lock workflow "
+                    f"with the literal mode live",
+                )
+            )
+    return tuple(findings)
+
+
+def _calls_lock_workflow(text: str | None) -> bool:
+    if text is None:
+        return False
+    return any(_CALLS_LOCK_RE.fullmatch(t) for _, t in _significant(text))
+
+
+def check_rehearsal_callers(
+    workflow_files: Mapping[str, str | None] | None, locks_enabled: str | None
+) -> tuple[Finding, ...]:
+    """The D-19 deletion backstop: no rehearsal or scratch caller of ``lock.yml`` once live.
+
+    Silent unless the switch is true (compared stripped and lower-cased, because GitHub's ``==``
+    is case-insensitive): Plan 02-14's temporary scratch callers legitimately sit on main during
+    the rehearsal. With the switch true, every file that is not a production caller and either
+    has ``rehearsal`` or ``scratch`` in its name (any case) or carries a non-comment
+    ``uses: ./.github/workflows/lock.yml`` line is one finding, in file-name order. Never depends
+    on the mode or the clock, and a finding names the file only.
+    """
+    if workflow_files is None or locks_enabled is None:
+        return ()
+    if locks_enabled.strip().lower() != TRUE:
+        return ()
+    findings: list[Finding] = []
+    for name in sorted(workflow_files):
+        if name in PRODUCTION_LOCK_CALLERS:
+            continue
+        lowered = name.lower()
+        if (
+            "rehearsal" in lowered
+            or "scratch" in lowered
+            or _calls_lock_workflow(workflow_files[name])
+        ):
+            shown = safe_subject(name)
+            findings.append(
+                Finding(
+                    "rehearsal_caller_present",
+                    shown,
+                    f"a rehearsal or scratch caller of the lock workflow ({shown}) is present "
+                    f"while the switch is on, remove it",
+                )
+            )
+    return tuple(findings)
+
+
 # --- Rules --------------------------------------------------------------------------------------
 
 
@@ -205,25 +414,25 @@ def _check_database_head(inp: WatchdogInput, notes: list[Finding]) -> list[Findi
     db = inp.db_head
     if git is None and db is None:
         return []
+    if git is None:
+        return [Finding("ledger_unreadable", "ledger", "the git ledger holds no record")]
     if db is None:
         return [
             Finding(
                 "db_behind_git",
                 "ledger",
-                f"the database holds no record while the git ledger head is seq {git.seq if git else 0}",
+                f"the database holds no record but the git ledger head is seq {git.seq}",
             )
         ]
-    if git is None:
-        return [Finding("ledger_unreadable", "ledger", "the git ledger holds no record")]
     if db.seq > git.seq:
         if db.at is not None and inp.now - db.at > HEAD_LAG:
-            lag = _hours(inp.now - db.at)
             return [
                 Finding(
                     "git_behind_db",
                     "ledger",
                     f"the database head is seq {db.seq} but the git ledger head is seq {git.seq}; "
-                    f"the database head is {lag}h old, so a git witness push failed",
+                    f"the database head is {_hours(inp.now - db.at)}h old, "
+                    f"so a git witness push failed",
                 )
             ]
         return []
@@ -246,6 +455,73 @@ def _check_database_head(inp: WatchdogInput, notes: list[Finding]) -> list[Findi
     return []
 
 
+def _due_tuesdays(weekly_from: date, now: datetime) -> list[datetime]:
+    """Tuesday 06:00 UTC on or after ``weekly_from``, each already ``WEEKLY_DUE_AFTER`` old."""
+    first_day = weekly_from + timedelta(days=(1 - weekly_from.weekday()) % 7)
+    start = datetime.combine(first_day, time(WEEKLY_HOUR_UTC), tzinfo=UTC)
+    due: list[datetime] = []
+    for week in range(MAX_WEEKS):
+        tuesday = start + timedelta(weeks=week)
+        if tuesday + WEEKLY_DUE_AFTER > now:
+            break
+        due.append(tuesday)
+    return due
+
+
+def _weekly_hits(
+    ledger: Sequence[LedgerRecord], ticker: str, quarter: str, tuesday: datetime
+) -> tuple[bool, bool]:
+    """``(has prediction, has gap)`` among weekly records of the ticker within the window."""
+    prediction = gap = False
+    for record in ledger:
+        payload = record.payload
+        if (
+            payload.get("lock_kind") != "weekly"
+            or payload.get("ticker") != ticker
+            or payload.get("fiscal_quarter") != quarter
+        ):
+            continue
+        stamp = record_time(record)
+        if stamp is None or not tuesday <= stamp <= tuesday + WEEKLY_WINDOW:
+            continue
+        kind = payload.get("record_kind")
+        prediction = prediction or kind == "prediction"
+        gap = gap or kind == "gap"
+    return prediction, gap
+
+
+def _check_weekly(inp: WatchdogInput) -> list[Finding]:
+    if inp.ledger is None or inp.weekly_from is None:
+        return []
+    findings: list[Finding] = []
+    for tuesday in _due_tuesdays(inp.weekly_from, inp.now):
+        day = tuesday.date().isoformat()
+        for ticker in sorted(inp.reveals):
+            if not tuesday < inp.reveals[ticker]:
+                continue  # after the reveal a lock is refused: nothing is expected any more
+            prediction, gap = _weekly_hits(inp.ledger, ticker, inp.quarter, tuesday)
+            if prediction:
+                continue
+            if gap:
+                findings.append(
+                    Finding(
+                        "weekly_gap",
+                        f"{ticker} {day}",
+                        f"the weekly lock for {ticker} on {day} ran but wrote a gap record, "
+                        f"not a prediction",
+                    )
+                )
+            else:
+                findings.append(
+                    Finding(
+                        "weekly_missing",
+                        f"{ticker} {day}",
+                        f"no weekly lock record for {ticker} on {day}",
+                    )
+                )
+    return findings
+
+
 def _is_final_prediction(record: LedgerRecord, ticker: str, quarter: str) -> bool:
     payload = record.payload
     return (
@@ -262,8 +538,7 @@ def _check_finals(inp: WatchdogInput) -> list[Finding]:
     findings: list[Finding] = []
     for ticker in sorted(inp.reveals):
         reveal = inp.reveals[ticker]
-        start = reveal - FINAL_ALERT_BEFORE
-        if not start <= inp.now <= reveal + FINAL_ALERT_AFTER:
+        if not reveal - FINAL_ALERT_BEFORE <= inp.now <= reveal + FINAL_ALERT_AFTER:
             continue
         if any(_is_final_prediction(r, ticker, inp.quarter) for r in inp.ledger):
             continue
@@ -289,13 +564,215 @@ def _check_finals(inp: WatchdogInput) -> list[Finding]:
     return findings
 
 
+def _check_switch(inp: WatchdogInput) -> list[Finding]:
+    """The switch must be exactly true whenever a lock was or is due (never silent)."""
+    on = _switch_is_true(inp.locks_enabled)
+    findings: list[Finding] = []
+    if on and inp.weekly_from is None:
+        findings.append(
+            Finding(
+                "weekly_from_unset",
+                "WEEKLY_FROM",
+                "the switch is on but the first expected weekly Tuesday is not set, "
+                "so no weekly lock is being checked",
+            )
+        )
+    if on:
+        return findings
+    due: list[str] = []
+    if inp.weekly_from is not None:
+        for tuesday in _due_tuesdays(inp.weekly_from, inp.now):
+            if any(tuesday < reveal for reveal in inp.reveals.values()):
+                due.append(f"weekly {tuesday.date().isoformat()}")
+    for ticker in sorted(inp.reveals):
+        reveal = inp.reveals[ticker]
+        if reveal - FINAL_ALERT_BEFORE <= inp.now < reveal:
+            due.append(f"final {ticker}")
+    if due:
+        findings.append(
+            Finding(
+                "locks_switch_off",
+                "LOCKS_ENABLED",
+                f"the switch is not true while locks were due: {', '.join(due)}",
+            )
+        )
+    return findings
+
+
+def _check_collectors(inp: WatchdogInput, notes: list[Finding]) -> list[Finding]:
+    if inp.db_error is not None:
+        notes.append(Finding("not_evaluated", "collectors", "skipped: the database is unreachable"))
+        return []
+    if not inp.expected_runs:
+        notes.append(
+            Finding("not_evaluated", "collectors", "skipped: no expected collector subjects")
+        )
+        return []
+    findings: list[Finding] = []
+    for source, subject in inp.expected_runs:
+        name = safe_subject(f"{source} {subject}")
+        run = inp.runs.get((source, subject))
+        if run is None:
+            findings.append(
+                Finding("collector_missing", name, f"no run of {name} is recorded at all")
+            )
+        elif inp.now - run.finished_at > COLLECTOR_FRESHNESS:
+            findings.append(
+                Finding(
+                    "collector_stale",
+                    name,
+                    f"the newest run of {name} finished {_hours(inp.now - run.finished_at)}h ago, "
+                    f"older than 36 hours",
+                )
+            )
+        elif run.status not in ("ok", "unavailable"):
+            code = safe_subject(run.error or "none")
+            findings.append(
+                Finding("collector_failed", name, f"the newest run of {name} {run.status} ({code})")
+            )
+    return findings
+
+
+def _check_proofs(inp: WatchdogInput, notes: list[Finding]) -> list[Finding]:
+    if inp.proofs is None:
+        notes.append(Finding("not_evaluated", "proofs", "skipped: no proof status was supplied"))
+        return []
+    findings: list[Finding] = []
+    head = ledger_head(inp.ledger) if inp.ledger is not None else None
+    if head is not None and head.seq not in inp.proofs:
+        if head.at is None:
+            notes.append(
+                Finding("not_evaluated", "proofs", "skipped: the head record time is unknown")
+            )
+        elif inp.now - head.at > PROOF_MISSING_AFTER:
+            findings.append(
+                Finding(
+                    "proof_missing",
+                    f"seq {head.seq}",
+                    f"the head (seq {head.seq}) has no timestamp proof "
+                    f"{_hours(inp.now - head.at)}h after it was locked",
+                )
+            )
+    for seq in sorted(inp.proofs):
+        proof = inp.proofs[seq]
+        subject = f"seq {seq}"
+        if proof.exit_code is None:
+            notes.append(Finding("proof_not_checked", subject, f"proof {seq} was not checked"))
+        elif proof.exit_code == 0:
+            continue
+        elif proof.exit_code == 2:
+            if proof.committed_at is None:
+                findings.append(
+                    Finding(
+                        "proof_commit_unknown",
+                        subject,
+                        f"proof {seq} is pending and its commit time is unknown",
+                    )
+                )
+            elif inp.now - proof.committed_at > PROOF_PENDING_AFTER:
+                findings.append(
+                    Finding(
+                        "proof_pending_overdue",
+                        subject,
+                        f"proof {seq} has been pending for "
+                        f"{_hours(inp.now - proof.committed_at)}h, longer than 48 hours",
+                    )
+                )
+            else:
+                notes.append(
+                    Finding(
+                        "proof_pending",
+                        subject,
+                        f"proof {seq} is pending for "
+                        f"{_hours(inp.now - proof.committed_at)}h, within 48 hours",
+                    )
+                )
+        else:
+            findings.append(
+                Finding("proof_check_failed", subject, f"the explorer check of proof {seq} failed")
+            )
+    return findings
+
+
+def _check_workflows(inp: WatchdogInput) -> list[Finding]:
+    if inp.workflow_states is None:
+        return []
+    findings: list[Finding] = []
+    for name in sorted(inp.workflow_states):
+        if name in PRODUCTION_LOCK_CALLERS:
+            continue  # the lock-caller rule owns them: one finding per fact
+        state = inp.workflow_states[name]
+        if state != ACTIVE_STATE:
+            shown = safe_subject(name)
+            findings.append(
+                Finding(
+                    "workflow_not_active",
+                    shown,
+                    f"the workflow {shown} is not active (state {safe_subject(state)})",
+                )
+            )
+    return findings
+
+
+def _check_verifier(inp: WatchdogInput) -> list[Finding]:
+    if inp.verifier_exit is None:
+        return [
+            Finding(
+                "verifier_not_run",
+                "verify_ledger",
+                "the ledger verifier result was not supplied, so it did not run",
+            )
+        ]
+    if inp.verifier_exit != 0:
+        return [
+            Finding(
+                "ledger_verifier_failed",
+                "verify_ledger",
+                f"the ledger verifier exited {inp.verifier_exit}",
+            )
+        ]
+    return []
+
+
 def evaluate(inp: WatchdogInput) -> Evaluation:
     """Every rule over ``inp``: a pure function, identical inputs give identical output."""
     alerts: list[Finding] = []
     notes: list[Finding] = []
+    alerts.extend(
+        Finding(
+            "input_unreadable", safe_subject(name), f"the input {safe_subject(name)} is unreadable"
+        )
+        for name in sorted(inp.unreadable_inputs)
+    )
     alerts.extend(_check_ledger(inp))
     alerts.extend(_check_database_head(inp, notes))
+    alerts.extend(_check_weekly(inp))
     alerts.extend(_check_finals(inp))
+    alerts.extend(_check_switch(inp))
+    alerts.extend(_check_collectors(inp, notes))
+    alerts.extend(_check_proofs(inp, notes))
+    alerts.extend(_check_workflows(inp))
+    alerts.extend(check_lock_callers(inp.lock_callers, inp.workflow_states))
+    if inp.workflow_states is None:
+        notes.append(
+            Finding(
+                "not_evaluated",
+                "workflow states",
+                "caller states were not evaluated and scheduled workflows were not checked",
+            )
+        )
+    alerts.extend(check_rehearsal_callers(inp.workflow_files, inp.locks_enabled))
+    if inp.workflow_files is None and (
+        inp.locks_enabled is not None and inp.locks_enabled.strip().lower() == TRUE
+    ):
+        notes.append(
+            Finding("not_evaluated", "workflow files", "workflow files were not evaluated")
+        )
+    alerts.extend(_check_verifier(inp))
+    if inp.inject_failure:
+        alerts.append(
+            Finding("injected_failure", "rehearsal", "a deliberate failure was injected (D-08)")
+        )
     return Evaluation(now=inp.now, alerts=tuple(alerts), notes=tuple(notes))
 
 
@@ -331,6 +808,7 @@ __all__ = [
     "FINAL_ALERT_BEFORE",
     "FINAL_DEADLINE_BEFORE",
     "HEAD_LAG",
+    "PRODUCTION_LOCK_CALLERS",
     "PROOF_MISSING_AFTER",
     "PROOF_PENDING_AFTER",
     "WEEKLY_DUE_AFTER",
@@ -341,6 +819,9 @@ __all__ = [
     "ProofInfo",
     "RunInfo",
     "WatchdogInput",
+    "caller_mode",
+    "check_lock_callers",
+    "check_rehearsal_callers",
     "evaluate",
     "fingerprint",
     "ledger_head",

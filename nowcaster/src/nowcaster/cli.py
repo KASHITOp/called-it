@@ -6,9 +6,10 @@ Every failure exits non-zero with a fixed message that never contains the DATABA
 
 from __future__ import annotations
 
+import json
 import os
 import re
-from datetime import datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, cast
@@ -22,8 +23,14 @@ from calledit_data.calendar.reveal import (
     reveal_calendar,
 )
 from calledit_data.calendar.tz import to_ist
-from calledit_data.collectors.forward import ForwardPlan, RunResult, run_forward, source_names
-from calledit_data.collectors.sources import SourcesError, load_sources
+from calledit_data.collectors.forward import (
+    ForwardPlan,
+    RunResult,
+    expected_runs,
+    run_forward,
+    source_names,
+)
+from calledit_data.collectors.sources import SourcesConfig, SourcesError, load_sources
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
 from calledit_data.db.schema import collector_runs, predictions
@@ -62,7 +69,15 @@ from nowcaster.lock import LockKind, run_lock
 from nowcaster.official import LEDGER_FILE, OfficialCall, OfficialError, derive, load_ledger
 from nowcaster.rules import RulesError, append_rules_record
 from nowcaster.universe import Break, Company, Universe, UniverseError, load_universe
-from nowcaster.watchdog import HeadInfo, WatchdogInput, evaluate, render_report
+from nowcaster.watchdog import (
+    PRODUCTION_LOCK_CALLERS,
+    HeadInfo,
+    ProofInfo,
+    RunInfo,
+    WatchdogInput,
+    evaluate,
+    render_report,
+)
 
 app = typer.Typer(
     name="nowcast",
@@ -501,6 +516,7 @@ COLLECT_EXIT_HELP = (
     "still written); 5 database failure; 2 bad arguments; 1 refused (a live write outside "
     "GitHub Actions on main, or an unreadable configuration)."
 )
+_YAML_SUFFIXES = (".yml", ".yaml")
 _RUN_ID_RE = re.compile(r"[0-9]{1,20}")
 _GIT_SHA_RE = re.compile(r"[0-9a-f]{40}")
 
@@ -552,10 +568,7 @@ def collect(
         typer.echo(f"collect: refused: {exc}", err=True)
         raise typer.Exit(1) from None
     enabled = loaded.enabled()
-    plan = ForwardPlan(
-        sources=config,
-        apple_apps=tuple((c.ticker, app_id) for c in enabled for app_id in c.apple_app_ids),
-    )
+    plan = _forward_plan(config, enabled)
     if not plan.tickers() <= {c.ticker for c in enabled}:
         typer.echo(
             "collect: refused: the sources config names a company that is not enabled", err=True
@@ -660,16 +673,28 @@ def runs(
         typer.echo("(no runs recorded)")
 
 
-def _watchdog_database(settings: Settings) -> tuple[str | None, HeadInfo | None]:
-    """A real read of the live database head (D-07): ``(error class name, head)``.
+def _forward_plan(config: SourcesConfig, enabled: tuple[Company, ...]) -> ForwardPlan:
+    """The plan the collectors run: the sources config plus the enabled companies' Apple apps."""
+    return ForwardPlan(
+        sources=config,
+        apple_apps=tuple((c.ticker, app_id) for c in enabled for app_id in c.apple_app_ids),
+    )
 
-    Any failure is the exception class name only, never the URL, a host or a path, and there is
-    never a fallback to another database (Phase 1 D-17). A missing SQLite file is not created.
+
+def _watchdog_database(
+    settings: Settings,
+) -> tuple[str | None, HeadInfo | None, dict[tuple[str, str], RunInfo]]:
+    """A real read of the live database (D-07): ``(error class name, head, newest runs)``.
+
+    The head is the newest ledger row; the runs are the newest ``collector_runs`` row per
+    ``(source, subject)``. Any failure is the exception class name only, never the URL, a host or
+    a path, and there is never a fallback to another database (Phase 1 D-17). A missing SQLite
+    file is never created.
     """
     if settings.backend == "sqlite":
         database = make_url(settings.database_url.get_secret_value()).database or ""
         if database in ("", ":memory:") or not Path(database).is_file():
-            return "FileNotFoundError", None
+            return "FileNotFoundError", None, {}
     engine = None
     try:
         engine = make_engine(settings)
@@ -679,14 +704,88 @@ def _watchdog_database(settings: Settings) -> tuple[str | None, HeadInfo | None]
                 .order_by(predictions.c.seq.desc())
                 .limit(1)
             ).first()
+            newest = (
+                sa.select(sa.func.max(collector_runs.c.run_id))
+                .group_by(collector_runs.c.source, collector_runs.c.subject)
+                .scalar_subquery()
+            )
+            run_rows = conn.execute(
+                sa.select(
+                    collector_runs.c.source,
+                    collector_runs.c.subject,
+                    collector_runs.c.status,
+                    collector_runs.c.error,
+                    collector_runs.c.finished_at,
+                ).where(collector_runs.c.run_id.in_(newest))
+            ).all()
     except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
-        return type(exc).__name__, None
+        return type(exc).__name__, None, {}
     finally:
         if engine is not None:
             engine.dispose()
-    if row is None:
-        return None, None
-    return None, HeadInfo(seq=row.seq, hash=row.hash, at=row.created_at)
+    head = None if row is None else HeadInfo(seq=row.seq, hash=row.hash, at=row.created_at)
+    runs = {(r.source, r.subject): RunInfo(r.status, r.error, r.finished_at) for r in run_rows}
+    return None, head, runs
+
+
+def _read_workflow_files(directory: Path) -> dict[str, str | None] | None:
+    """Every ``*.yml`` / ``*.yaml`` in the directory as file name to text (None: unreadable).
+
+    A directory that cannot be listed is ``None``. Never prints an exception or a path.
+    """
+    try:
+        names = sorted(
+            p.name
+            for p in directory.iterdir()
+            if p.is_file() and p.suffix.lower() in _YAML_SUFFIXES
+        )
+    except OSError:
+        return None
+    files: dict[str, str | None] = {}
+    for name in names:
+        try:
+            files[name] = (directory / name).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            files[name] = None
+    return files
+
+
+def _load_json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _read_workflow_states(path: Path) -> dict[str, str] | None:
+    """A JSON object of workflow file name to state, or None when unreadable or malformed."""
+    try:
+        data = _load_json(path)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in data.items()
+    ):
+        return None
+    return dict(data)
+
+
+def _read_proof_status(path: Path) -> dict[int, ProofInfo] | None:
+    """``scripts/proof_status.py`` output as ``{seq: ProofInfo}``, or None when malformed."""
+    try:
+        data = _load_json(path)
+        proofs = data["proofs"]  # type: ignore[index]
+        result: dict[int, ProofInfo] = {}
+        for key, entry in proofs.items():
+            exit_code = entry["exit"]
+            committed = entry["committed_at"]
+            if exit_code is not None and (type(exit_code) is not int):
+                return None
+            if committed is not None and (type(committed) not in (int, float)):
+                return None
+            result[int(key)] = ProofInfo(
+                exit_code, None if committed is None else datetime.fromtimestamp(committed, UTC)
+            )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return None
+    return result
 
 
 @app.command("watchdog")
@@ -701,6 +800,33 @@ def watchdog(
     inject_failure: Annotated[
         bool, typer.Option("--inject-failure", help="Raise a deliberate alert (rehearsal, D-08).")
     ] = False,
+    sources: Annotated[
+        Path, typer.Option("--sources", help="Collector configuration (derives the expected runs).")
+    ] = Path("config/sources.toml"),
+    proof_status: Annotated[
+        Path | None,
+        typer.Option("--proof-status", help="JSON written by scripts/proof_status.py."),
+    ] = None,
+    workflow_states: Annotated[
+        Path | None,
+        typer.Option("--workflow-states", help="JSON object of workflow file name to its state."),
+    ] = None,
+    verifier_exit: Annotated[
+        int | None, typer.Option("--verifier-exit", help="Exit code of scripts/verify_ledger.py.")
+    ] = None,
+    locks_enabled: Annotated[
+        str | None,
+        typer.Option(
+            "--locks-enabled", help="The LOCKS_ENABLED value (true or false; empty: unset)."
+        ),
+    ] = None,
+    weekly_from: Annotated[
+        str | None,
+        typer.Option("--weekly-from", help="First expected weekly Tuesday, YYYY-MM-DD."),
+    ] = None,
+    workflows_dir: Annotated[
+        Path, typer.Option("--workflows-dir", help="Directory of the workflow files.")
+    ] = Path(".github/workflows"),
 ) -> None:
     """Check that the record is running itself; print every problem as an ALERT line.
 
@@ -713,26 +839,61 @@ def watchdog(
     except ValueError as exc:
         typer.echo(f"watchdog: refused: {exc}", err=True)
         raise typer.Exit(2) from None
+    first_week: date | None = None
+    if weekly_from is not None and weekly_from.strip():
+        try:
+            first_week = date.fromisoformat(weekly_from.strip())
+        except ValueError:
+            typer.echo("watchdog: refused: --weekly-from must be a date, YYYY-MM-DD", err=True)
+            raise typer.Exit(2) from None
     settings = _settings_or_exit()
     loaded = _universe_or_exit(settings, "watchdog")
     now = now_utc()
+    unreadable: list[str] = []
     try:
         records = load_ledger(ledger_dir / LEDGER_FILE)
     except OfficialError:
         records = None
-    reveals = {
-        c.ticker: earliest_plausible_reveal(fq, c.reveal_offset_days) for c in loaded.enabled()
-    }
-    db_error, db_head = _watchdog_database(settings)
+    enabled = loaded.enabled()
+    reveals = {c.ticker: earliest_plausible_reveal(fq, c.reveal_offset_days) for c in enabled}
+    try:
+        expected = expected_runs(_forward_plan(load_sources(sources), enabled))
+    except SourcesError:
+        expected = ()
+        unreadable.append("sources")
+    db_error, db_head, runs_by_subject = _watchdog_database(settings)
+    proofs = None
+    if proof_status is not None:
+        proofs = _read_proof_status(proof_status)
+        if proofs is None:
+            unreadable.append("proof_status")
+    states = None
+    if workflow_states is not None:
+        states = _read_workflow_states(workflow_states)
+        if states is None:
+            unreadable.append("workflow_states")
+    workflow_files = _read_workflow_files(workflows_dir)
+    lock_callers = {name: (workflow_files or {}).get(name) for name in PRODUCTION_LOCK_CALLERS}
+    switch = locks_enabled if locks_enabled is not None and locks_enabled != "" else None
     evaluation = evaluate(
         WatchdogInput(
             now=now,
             quarter=fq.label,
             reveals=reveals,
             ledger=records,
+            lock_callers=lock_callers,
+            workflow_files=workflow_files,
             db_error=db_error,
             db_head=db_head,
+            runs=runs_by_subject,
+            expected_runs=expected,
+            proofs=proofs,
+            workflow_states=states,
+            locks_enabled=switch,
+            weekly_from=first_week,
+            verifier_exit=verifier_exit,
             inject_failure=inject_failure,
+            unreadable_inputs=tuple(unreadable),
         )
     )
     for finding in evaluation.alerts:
