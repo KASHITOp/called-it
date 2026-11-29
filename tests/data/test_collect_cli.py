@@ -182,6 +182,46 @@ def test_a_play_page_that_fails_writes_a_failed_row_for_that_package_only(
     )
 
 
+def test_all_sources_together_with_one_failing_still_write_the_others_and_exit_3(
+    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
+    with respx.mock() as router:
+        mock_apple(router)
+        mock_play(router).details.mock(return_value=httpx.Response(403))
+        result = collect()
+    assert result.exit_code == 3, result.output
+    assert "Traceback" not in result.output
+    data = stored(migrated_sqlite)
+    assert len([k for k in data if k.startswith("apple.")]) == 15  # Apple is fully written
+    assert not [k for k in data if k.startswith("play.")]  # Play wrote nothing
+    by_source: dict[str, set[str]] = {}
+    for row in run_rows(migrated_sqlite):
+        by_source.setdefault(row.source, set()).add(row.status)
+    assert by_source == {
+        "apple_rss": {"ok"},
+        "apple_lookup": {"ok"},
+        "play_details": {"failed"},
+        "careers": {"unavailable"},  # a decision, not a failure: it does not turn the run red
+    }
+    assert "careers DMART unavailable rows=0 error=no_public_feed" in result.output
+    assert "careers ETERNAL unavailable rows=0 error=terms_prohibit" in result.output
+    assert "careers TITAN unavailable rows=0 error=terms_unverified" in result.output
+
+
+def test_a_run_of_every_source_with_a_healthy_network_exits_0(
+    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
+    with respx.mock(assert_all_called=True) as router:
+        mock_apple(router)
+        mock_play(router)
+        result = collect()
+    assert result.exit_code == 0, result.output
+    assert len(run_rows(migrated_sqlite)) == 7 + 6 + 3
+    assert len(stored(migrated_sqlite)) == 15 + 12  # no careers series exists
+
+
 def test_a_malformed_chart_is_a_failed_run_with_zero_chart_rows(
     migrated_sqlite: sa.Engine,
 ) -> None:
