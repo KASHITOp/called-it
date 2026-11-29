@@ -18,6 +18,7 @@ is confirmed on GitHub by the scheduled-caller rehearsal (Plan 02-14, RESEARCH A
 
 from __future__ import annotations
 
+import itertools
 import os
 import re
 import subprocess
@@ -40,8 +41,8 @@ LOCK_TEXT = (WORKFLOWS / "lock.yml").read_text(encoding="utf-8")
 LOCAL_LOCK = "./.github/workflows/lock.yml"
 QUARTER = FiscalQuarter.parse("Q3FY27")
 
-# The production callers that must exist. Task 1 of Plan 02-09 shipped trigger A; Task 2 adds B.
-EXPECTED_FILES = ["final-lock-a.yml"]
+# The production callers that must exist. Trigger A and trigger B (Plan 02-09 Tasks 1 and 2).
+EXPECTED_FILES = ["final-lock-a.yml", "final-lock-b.yml"]
 FILE_NAMES = sorted(p.name for p in WORKFLOWS.glob("final-lock-*.yml"))
 
 # How far ahead of the earliest plausible reveal each trigger must fall (hours). The hard floor is
@@ -515,3 +516,80 @@ def test_hard_coded_live_mode_in_every_production_caller(name: str) -> None:
 
 def test_hard_coded_live_glob_covers_every_production_caller_and_a_third_is_held_to_it() -> None:
     assert [p.name for p in sorted(WORKFLOWS.glob("final-lock-*.yml"))] == EXPECTED_FILES
+
+
+# --- Task 2: the pair contract (B leads, separation, collisions, independence, deadlines) --------
+
+
+def _weekly_lock_instants() -> list[datetime]:
+    """Every Tuesday 06:00 UTC lock between 1 Dec 2026 and 31 Jan 2027, from lock.yml's cron."""
+    assert re.search(r'(?m)^    - cron: "0 6 \* \* 2"$', LOCK_TEXT)
+    day = datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
+    end = datetime(2027, 1, 31, 6, 0, tzinfo=UTC)
+    instants = []
+    while day <= end:
+        if day.weekday() == 1:  # Tuesday
+            instants.append(day)
+        day += timedelta(days=1)
+    return instants
+
+
+def test_every_b_trigger_is_later_than_the_a_trigger_of_the_same_company() -> None:
+    first, second = _triggers("final-lock-a.yml"), _triggers("final-lock-b.yml")
+    assert first.keys() == second.keys()
+    for ticker in first:
+        assert second[ticker] > first[ticker], ticker
+
+
+def test_the_two_triggers_of_a_company_are_at_least_twelve_hours_apart() -> None:
+    first, second = _triggers("final-lock-a.yml"), _triggers("final-lock-b.yml")
+    reveals = _earliest_reveals()
+    for ticker in sorted(first):
+        gap = second[ticker] - first[ticker]
+        print(
+            f"{ticker}: A {first[ticker]:%Y-%m-%d %H:%M}Z (lead {reveals[ticker] - first[ticker]}) "
+            f"B {second[ticker]:%Y-%m-%d %H:%M}Z (lead {reveals[ticker] - second[ticker]}) "
+            f"apart {gap}"
+        )
+        assert gap >= timedelta(hours=12), (ticker, gap)
+
+
+def test_no_collisions_between_final_triggers_or_with_a_weekly_lock() -> None:
+    instants = sorted(instant for name in EXPECTED_FILES for instant in _triggers(name).values())
+    assert len(instants) == 6 and len(set(instants)) == 6, "six distinct trigger instants"
+    for earlier, later in itertools.pairwise(instants):
+        assert later - earlier >= timedelta(minutes=60), (earlier, later)
+    for instant, weekly in itertools.product(instants, _weekly_lock_instants()):
+        assert abs(instant - weekly) >= timedelta(minutes=60), (instant, weekly)
+
+
+def test_the_two_files_are_independent_and_each_is_a_complete_caller() -> None:
+    texts = {name: _text(name) for name in EXPECTED_FILES}
+    assert len(set(texts.values())) == 2
+    universe = load_universe(UNIVERSE_PATH)
+    tickers = sorted(c.ticker for c in universe.enabled())
+    for name, text in texts.items():
+        other = next(n for n in EXPECTED_FILES if n != name)
+        assert other not in text and other.removesuffix(".yml") not in text, (name, other)
+        assert sorted(t for t, _ in _case_table(name).values()) == tickers
+        job_id, _ = _caller_job(text)
+        assert job_id == "lock"
+        assert "needs: plan" in text and "workflow_dispatch:" in text
+    # each is a complete caller on its own: same jobs, same interface into lock.yml
+    first, second = (_jobs(t) for t in texts.values())
+    assert list(first) == list(second)
+    assert _with_block(_caller_job(texts[EXPECTED_FILES[0]])[1]) == _with_block(
+        _caller_job(texts[EXPECTED_FILES[1]])[1]
+    )
+
+
+def test_the_latest_trigger_of_each_company_is_at_or_before_its_48h_deadline() -> None:
+    reveals = _earliest_reveals()
+    for ticker, reveal in reveals.items():
+        deadline = reveal - timedelta(hours=HARD_FLOOR_HOURS)
+        assert deadline == CONTEXT_DEADLINES[ticker], (ticker, deadline)
+        latest = max(_triggers(name)[ticker] for name in EXPECTED_FILES)
+        assert latest <= deadline, (ticker, latest, deadline)
+        print(
+            f"{ticker}: latest trigger {latest:%Y-%m-%d %H:%M}Z, deadline {deadline:%Y-%m-%d %H:%M}Z"
+        )

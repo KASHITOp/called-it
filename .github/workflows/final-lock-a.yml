@@ -1,5 +1,5 @@
-# Final pre-reveal lock, trigger A (OPS-02, D-05). One of two independent triggers: final-lock-b.yml
-# is the other. Each is safe to run alone; if both run, the second appends a later record and that
+# Final pre-reveal lock, trigger A (OPS-02, D-05). One of two independent triggers, each in its own
+# file. Each is safe to run alone; if both run, the second appends a later record and that
 # later record is the official call (last valid lock, D-31).
 #
 # Each cron below fires about 72h45m before one company's earliest plausible reveal, so a lock is
