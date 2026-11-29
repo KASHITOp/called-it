@@ -19,7 +19,11 @@ from calledit_data.db.schema import collector_runs, observations
 from tenacity import wait_none
 
 from tests.conftest import REPO_ROOT
-from tests.fixtures.forward.robots_texts import APPLE_RSS_ROBOTS, ITUNES_ROBOTS
+from tests.fixtures.forward.robots_texts import (
+    APPLE_RSS_ROBOTS,
+    ITUNES_ROBOTS,
+    PLAY_ROBOTS_EXCERPT,
+)
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "forward"
 SOURCES_PATH = REPO_ROOT / "config" / "sources.toml"
@@ -117,7 +121,11 @@ def run(
     only: list[str] | None = None,
     plan: ForwardPlan | None = None,
 ) -> list[RunResult]:
-    """run_forward with no backoff sleeping and no real network (respx must be active)."""
+    """run_forward with no backoff sleeping and no real network (respx must be active).
+
+    ``only`` defaults to the Apple source, which the Apple tests exercise; pass the sources wanted.
+    """
+    only = ["apple"] if only is None else only
     return run_forward(
         engine,
         plan or make_plan(),
@@ -140,3 +148,54 @@ def run_rows(engine: sa.Engine) -> list[sa.Row]:
 
 def by_key(results: list[RunResult]) -> dict[tuple[str, str], RunResult]:
     return {(r.source, r.subject): r for r in results}
+
+
+# --- Play (Plan 02-06) ----------------------------------------------------------------------
+
+PLAY_ROBOTS_URL = "https://play.google.com/robots.txt"
+PLAY_DETAILS_ROUTE = r"^https://play\.google\.com/store/apps/details\?"
+PLAY_PACKAGES = (
+    "in.dmart",
+    "com.application.zomato",
+    "com.grofers.customerapp",
+    "com.application.zomato.district",
+    "com.titancompany.tanishqapp",
+    "com.caratlane.android",
+)
+# Chosen numbers, one (rating count, score) pair per package: not real Play figures.
+PLAY_NUMBERS = {
+    "in.dmart": (58_121, 4.25),
+    "com.application.zomato": (6_246_647, 4.5),
+    "com.grofers.customerapp": (3_965_232, 4.125),
+    "com.application.zomato.district": (289_720, 3.75),
+    "com.titancompany.tanishqapp": (49_127, 4.0),
+    "com.caratlane.android": (14_175, 4),
+}
+PLAY_STUB_BODY = b"<html><body>stub details page</body></html>"
+
+
+@dataclass
+class PlayRoutes:
+    robots: respx.Route
+    details: respx.Route
+
+
+def mock_play(
+    router: respx.MockRouter, body: bytes = PLAY_STUB_BODY, status: int = 200
+) -> PlayRoutes:
+    """Healthy Play routes: the robots excerpt and a stub page for every details URL."""
+    return PlayRoutes(
+        robots=router.get(PLAY_ROBOTS_URL).mock(
+            return_value=httpx.Response(200, text=PLAY_ROBOTS_EXCERPT)
+        ),
+        details=router.get(url__regex=PLAY_DETAILS_ROUTE).mock(
+            return_value=httpx.Response(status, content=body)
+        ),
+    )
+
+
+def fake_parse_dom(dom: str, app_id: str, url: str) -> dict[str, object]:
+    """Stands in for the library parser: returns the chosen numbers for the package."""
+    assert dom == PLAY_STUB_BODY.decode()
+    ratings, score = PLAY_NUMBERS[app_id]
+    return {"score": score, "ratings": ratings, "appId": app_id, "url": url}

@@ -18,14 +18,14 @@ import pytest
 import respx
 import sqlalchemy as sa
 import time_machine
-from calledit_data.collectors import http
+from calledit_data.collectors import http, play
 from calledit_data.db.schema import collector_runs, observations, series
 from nowcaster.cli import app
 from tenacity import wait_none
 from typer.testing import CliRunner, Result
 
 from tests.conftest import REPO_ROOT
-from tests.data.collector_helpers import mock_apple
+from tests.data.collector_helpers import PLAY_STUB_BODY, fake_parse_dom, mock_apple, mock_play
 
 SOURCES = REPO_ROOT / "config" / "sources.toml"
 
@@ -129,6 +129,57 @@ def test_series_metadata_is_forward_collected(migrated_sqlite: sa.Engine) -> Non
     with migrated_sqlite.connect() as conn:
         modes = set(conn.execute(sa.select(series.c.collection_mode)).scalars())
     assert modes == {"forward_collected"}
+
+
+def test_collect_forward_play_writes_two_series_per_package(
+    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
+    with respx.mock(assert_all_called=True) as router:
+        routes = mock_play(router)
+        result = collect(["--source", "play"])
+    assert result.exit_code == 0, result.output
+    assert (routes.robots.call_count, routes.details.call_count) == (1, 6)
+    assert "play_details in.dmart ok rows=2 error=none" in result.output
+    assert "play_details com.caratlane.android ok rows=2 error=none" in result.output
+
+    data = stored(migrated_sqlite)
+    assert len(data) == 12  # a rating count and a score for each of six packages
+    assert all(key.startswith("play.") for key in data)
+    for rows in data.values():
+        (row,) = rows
+        assert row.source_kind == "forward_collected"
+        assert row.availability_basis == "collector_fetch_time"
+        assert row.available_at == NOW
+        assert row.period_date == IST_DATE
+    assert len(run_rows(migrated_sqlite)) == 6
+    assert {r.source for r in run_rows(migrated_sqlite)} == {"play_details"}
+
+
+def test_a_play_page_that_fails_writes_a_failed_row_for_that_package_only(
+    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
+    with respx.mock() as router:
+        routes = mock_play(router)
+        routes.details.mock(
+            side_effect=[
+                httpx.Response(403),
+                *[httpx.Response(200, content=PLAY_STUB_BODY) for _ in range(5)],
+            ]
+        )
+        result = collect(["--source", "play"])
+    assert result.exit_code == 3, result.output
+    assert "play_details in.dmart failed rows=0 error=http_403" in result.output
+    assert "play.score.in.dmart" not in stored(migrated_sqlite)
+    assert len(stored(migrated_sqlite)) == 10
+    first = run_rows(migrated_sqlite)[0]
+    assert (first.subject, first.status, first.rows_written, first.error) == (
+        "in.dmart",
+        "failed",
+        0,
+        "http_403",
+    )
 
 
 def test_a_malformed_chart_is_a_failed_run_with_zero_chart_rows(
@@ -258,8 +309,8 @@ def test_a_dead_network_exits_3_with_unavailable_rows_and_no_traceback(
     assert result.exit_code == 0, result.output  # unavailable is healthy, not failed
     assert "Traceback" not in result.output
     rows = run_rows(migrated_sqlite)
-    assert len(rows) == 7
-    # robots.txt is unreadable on both hosts: every subject is unavailable, no content request.
+    assert len(rows) == 7 + 6
+    # robots.txt is unreadable on every host: every subject is unavailable, no content request.
     assert {(r.status, r.error, r.rows_written) for r in rows} == {
         ("unavailable", "robots_unreadable", 0)
     }
@@ -271,6 +322,7 @@ def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_sqlite: s
         routes = mock_apple(router)
         routes.chart.mock(side_effect=httpx.ConnectError("down"))
         routes.lookup.mock(side_effect=httpx.ConnectError("down"))
+        mock_play(router).details.mock(side_effect=httpx.ConnectError("down"))
         result = collect()
     assert result.exit_code == 3, result.output
     assert "Traceback" not in result.output
@@ -283,8 +335,6 @@ def test_a_config_naming_a_company_that_is_not_enabled_is_refused(
     migrated_sqlite: sa.Engine, tmp_path: Path
 ) -> None:
     text = SOURCES.read_text(encoding="utf-8") + (
-        '\n[play]\ndetails_url = "https://play.google.com/store/apps/details"\nhl = "en"\n'
-        'gl = "in"\nmax_response_bytes = 8000000\nrequest_gap_seconds = 3\n'
         '\n[[play_apps]]\nticker = "NOSUCH"\npackage_id = "com.example.app"\nname = "Example"\n'
     )
     path = tmp_path / "sources.toml"

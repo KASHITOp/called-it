@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -67,7 +68,11 @@ def test_an_unlisted_host_or_a_non_https_url_is_refused_before_any_request(url: 
 
 
 def test_the_allow_list_is_exactly_the_fetched_endpoints() -> None:
-    assert CONFIG.allowed_hosts == {"rss.marketingtools.apple.com", "itunes.apple.com"}
+    assert CONFIG.allowed_hosts == {
+        "rss.marketingtools.apple.com",
+        "itunes.apple.com",
+        "play.google.com",
+    }
 
 
 def test_a_careers_or_terms_url_never_widens_the_allow_list() -> None:
@@ -79,6 +84,9 @@ def test_a_careers_or_terms_url_never_widens_the_allow_list() -> None:
     )
     widened = parse_sources(text.encode())
     assert widened.allowed_hosts == CONFIG.allowed_hosts
+    for entry in CONFIG.careers:  # and none of the real documentation hosts is on the list either
+        for url in (entry.careers_url, entry.terms_url):
+            assert url is None or urlsplit(url).hostname not in CONFIG.allowed_hosts
 
 
 @pytest.mark.parametrize(
@@ -257,8 +265,12 @@ def test_the_collectors_read_no_clock_and_import_no_nowcaster() -> None:
 
 
 def test_only_the_play_wrapper_may_import_the_play_library() -> None:
-    for path in collector_files():
-        assert imports_matching(path.read_text(encoding="utf-8"), ("google_play_scraper",)) == []
+    importers = [
+        path.name
+        for path in collector_files()
+        if imports_matching(path.read_text(encoding="utf-8"), ("google_play_scraper",))
+    ]
+    assert importers == ["play.py"]
 
 
 def test_the_forward_sources_are_one_chart_request_and_one_batched_lookup(
