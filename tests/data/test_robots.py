@@ -130,7 +130,7 @@ def test_the_gate_refuses_an_unlisted_host_before_any_request() -> None:
 def test_an_unreadable_robots_file_makes_the_source_unavailable_with_no_content_request(
     migrated_sqlite: sa.Engine,
 ) -> None:
-    with respx.mock() as router:
+    with respx.mock(assert_all_called=False) as router:
         routes = mock_apple(router)
         routes.itunes_robots.mock(return_value=httpx.Response(403))
         results = run(migrated_sqlite)
@@ -151,13 +151,17 @@ def test_a_robots_disallow_makes_the_source_unavailable_with_no_content_request(
     migrated_sqlite: sa.Engine,
 ) -> None:
     refusing = "User-agent: *\nDisallow: /api/\n"
-    with respx.mock() as router:
+    with respx.mock(assert_all_called=False) as router:
         routes = mock_apple(router)
         routes.rss_robots.mock(return_value=httpx.Response(200, text=refusing))
         rows = by_key(run(migrated_sqlite))
     assert routes.chart.call_count == 0
     chart = rows[("apple_rss", "*")]
-    assert (chart.status, chart.rows_written, chart.error) == ("unavailable", 0, "robots_disallowed")
+    assert (chart.status, chart.rows_written, chart.error) == (
+        "unavailable",
+        0,
+        "robots_disallowed",
+    )
     assert all(r.status == "ok" for (src, _), r in rows.items() if src == "apple_lookup")
     assert count_observations(migrated_sqlite) == 6
 

@@ -24,10 +24,10 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 import httpx
 import sqlalchemy as sa
+from tenacity.wait import wait_base
 
 from calledit_data.collectors.http import (
     CollectorError,
@@ -35,6 +35,7 @@ from calledit_data.collectors.http import (
     make_client,
     make_policy,
 )
+from calledit_data.collectors.robots import RobotsGate
 from calledit_data.collectors.sources import SourcesConfig
 from calledit_data.store.runs import CollectorRunIn, insert_collector_run
 from calledit_data.store.writer import (
@@ -44,9 +45,6 @@ from calledit_data.store.writer import (
     ensure_series,
     insert_observations,
 )
-
-if TYPE_CHECKING:
-    from calledit_data.collectors.robots import RobotsGate
 
 Clock = Callable[[], datetime]
 
@@ -129,7 +127,7 @@ class SourceContext:
     client: httpx.Client
     policy: FetchPolicy
     clock: Clock
-    gate: RobotsGate | None = None
+    gate: RobotsGate
     sleep: Callable[[float], None] = field(default=time.sleep)
 
 
@@ -229,6 +227,7 @@ def run_forward(
     github_run_id: str | None = None,
     code_git_sha: str | None = None,
     sleep: Callable[[float], None] = time.sleep,
+    wait: wait_base | None = None,
 ) -> list[RunResult]:
     """Run the selected sources (all by default) and return every run-log line written."""
     runners = registry()
@@ -237,10 +236,13 @@ def run_forward(
     if unknown:
         raise ValueError(f"unknown source: {', '.join(unknown)}")
     config = plan.sources
-    policy = make_policy(config.http, config.allowed_hosts)
+    policy = make_policy(config.http, config.allowed_hosts, wait)
     results: list[RunResult] = []
     with make_client(config.http, transport) as client:
-        context = SourceContext(plan=plan, client=client, policy=policy, clock=clock, sleep=sleep)
+        gate = RobotsGate(client, policy, config.http.user_agent)
+        context = SourceContext(
+            plan=plan, client=client, policy=policy, clock=clock, gate=gate, sleep=sleep
+        )
         for name in names:
             started = clock()
             try:
