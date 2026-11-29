@@ -1,0 +1,118 @@
+# Final pre-reveal lock, trigger B (OPS-02, D-05). One of two independent triggers, each in its own
+# file. Each is safe to run alone; if both run, the second appends a later record and that
+# later record is the official call (last valid lock, D-31).
+#
+# Each cron below fires about 54h15m before one company's earliest plausible reveal, so a lock is
+# always made at least 48h before the reveal even if GitHub starts the run late. The case table in
+# the plan job maps each cron string to its company and to the year it is meant for; a fixed-date
+# cron that fires again a year later is a clean skip, never a lock (T-02-39).
+#
+# This file is a thin caller of lock.yml. It runs the reusable workflow in LIVE mode only: the mode
+# is the literal word live, never an expression, never an input (D-19 guardrail 2). A manual
+# dispatch is therefore always a live lock, and lock.yml's Guard refuses it unless confirm_live is
+# LIVE. A rehearsal never uses this file; it uses a separate temporary scratch caller (Plan 02-14).
+# The daily watchdog alerts if this file is missing, disabled or not literally live.
+#
+# The scheduled path needs the repository variable LOCKS_ENABLED to be true (D-01), checked here
+# and again by lock.yml. Serialisation is lock.yml's job alone; this caller declares none, because a
+# caller and a callee that share a queue deadlock.
+#
+# D-04: nothing here catches up, backfills or retries a lock.
+#
+# Security: workflow inputs reach the shell only through env: variables, never through the
+# expression syntax inside run:. DATABASE_URL is passed by name and nothing here prints it.
+name: final-lock-b
+
+on:
+  schedule:
+    - cron: "17 12 29 12 *"
+    - cron: "17 12 30 12 *"
+    - cron: "17 12 4 1 *"
+  workflow_dispatch:
+    inputs:
+      ticker:
+        description: "Company to lock (DMART, TITAN or ETERNAL)"
+        type: string
+        default: ""
+      quarter:
+        description: "Fiscal quarter, e.g. Q3FY27"
+        type: string
+        default: Q3FY27
+      confirm_live:
+        description: "Type LIVE to allow this live lock"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: plan the final lock
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      proceed: ${{ steps.pick.outputs.proceed }}
+      ticker: ${{ steps.pick.outputs.ticker }}
+    env:
+      EVENT: ${{ github.event_name }}
+      CRON: ${{ github.event.schedule }}
+      INPUT_TICKER: ${{ inputs.ticker }}
+      LOCKS_ENABLED: ${{ vars.LOCKS_ENABLED }}
+    steps:
+      - name: Pick the company and decide whether to proceed
+        id: pick
+        run: |
+          export LC_ALL=C
+          proceed=false
+          ticker=""
+          if [ "$EVENT" = "schedule" ]; then
+            case "$CRON" in
+              "17 12 29 12 *") TICKER=DMART; YEAR=2026 ;;
+              "17 12 30 12 *") TICKER=TITAN; YEAR=2026 ;;
+              "17 12 4 1 *") TICKER=ETERNAL; YEAR=2027 ;;
+              *) echo "unknown schedule: no company is mapped to this cron"; exit 1 ;;
+            esac
+            this_year="$(date -u +%Y)"
+            if [ "$this_year" != "$YEAR" ]; then
+              echo "skipped: this cron is for $YEAR and the year is $this_year (clean skip)"
+            elif [ "$LOCKS_ENABLED" != "true" ]; then
+              echo "skipped: LOCKS_ENABLED is not true (clean skip)"
+            else
+              proceed=true
+              ticker="$TICKER"
+              echo "proceeding with the final lock for $ticker"
+            fi
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            if [[ ! "$INPUT_TICKER" =~ ^[A-Z0-9]{2,12}$ ]]; then
+              echo "ticker must be 2 to 12 upper-case letters and digits"; exit 1
+            fi
+            proceed=true
+            ticker="$INPUT_TICKER"
+            echo "proceeding with a manual final lock for $ticker"
+          else
+            echo "unexpected event"; exit 1
+          fi
+          echo "proceed=$proceed" >> "$GITHUB_OUTPUT"
+          echo "ticker=$ticker" >> "$GITHUB_OUTPUT"
+
+  lock:
+    name: final lock
+    needs: plan
+    if: ${{ needs.plan.outputs.proceed == 'true' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/lock.yml
+    with:
+      action: predict
+      mode: live
+      quarter: ${{ inputs.quarter || vars.LOCK_QUARTER || 'Q3FY27' }}
+      confirm_live: ${{ inputs.confirm_live }}
+      kind: final
+      ticker: ${{ needs.plan.outputs.ticker }}
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
