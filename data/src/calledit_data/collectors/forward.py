@@ -1,7 +1,7 @@
 """Forward collection: run each source, write its rows and its run log, one transaction per source.
 
-``run_forward`` is the only place that writes collector output. A source runner (``run_apple``
-today; Plans 02-06 adds Play and careers through :func:`registry`) fetches and parses, then returns
+``run_forward`` is the only place that writes collector output. A source runner (``run_apple``,
+``run_play`` and ``run_careers``, all registered in :func:`registry`) fetches and parses, then returns
 one :class:`SubjectResult` per run-log subject. ``run_forward`` then, for each source in its own
 transaction:
 
@@ -135,11 +135,13 @@ Runner = Callable[[SourceContext], list[SubjectResult]]
 
 
 def registry() -> dict[str, Runner]:
-    """Source name to runner. Plan 02-06 registers ``play`` and ``careers`` here."""
-    # Local import: the runners import this module's result types.
+    """Source name to runner: ``apple``, ``play`` (DATA-06) and ``careers`` (DATA-07)."""
+    # Local imports: the runners import this module's result types.
     from calledit_data.collectors.apple import run_apple
+    from calledit_data.collectors.careers import run_careers
+    from calledit_data.collectors.play import run_play
 
-    return {"apple": run_apple}
+    return {"apple": run_apple, "play": run_play, "careers": run_careers}
 
 
 def source_names() -> tuple[str, ...]:
