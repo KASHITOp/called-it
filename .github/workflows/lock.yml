@@ -5,10 +5,26 @@
 #   action=stamp    OpenTimestamps-stamp the current head if no proof exists for its seq
 #   action=upgrade  upgrade pending proofs and cross-check completed ones against two explorers
 #
-# mode=rehearsal (default) writes ONLY to the calledit_rehearsal schema and to the
-# rehearsal-ledger branch (checked out at rehearsal/). It never commits to main.
-# mode=live needs confirm_live == LIVE and the main branch, and writes the calledit schema and
-# ledger/ on main.
+# Three ways in: workflow_dispatch (a person), schedule (Tuesday 06:00 UTC, the weekly lock,
+# D-01/D-02) and workflow_call (the thin final-lock workflows, which pass explicit inputs).
+#
+# mode=rehearsal (the dispatch default) writes ONLY to the calledit_rehearsal schema and to the
+# rehearsal-ledger branch (checked out at rehearsal/). It never commits to main (D-19).
+# mode=live writes the calledit schema and ledger/ on main. A person confirms it with
+# confirm_live == LIVE; a schedule event needs the repo variable LOCKS_ENABLED == true instead
+# (D-01). Either way it runs only on refs/heads/main.
+#
+# A schedule event with no LOCKS_ENABLED is skipped by the job-level if, except when the explicit
+# input mode is rehearsal (a direct schedule trigger has no inputs, so it can never take that
+# branch; rehearsal reaches only scratch targets). The Guard checks the switch a second time.
+#
+# Input resolution has ONE precedence: the explicit input, then the schedule-event default, then
+# a fixed default. Inside a workflow_call the event name is the CALLER's, so a final-lock caller
+# fired by schedule arrives as event schedule WITH explicit inputs; those must win over the
+# schedule defaults. tests/scripts/test_lock_input_resolution.py evaluates these expressions.
+#
+# D-04: nothing here catches up, backfills or retries a lock. A skipped or failed scheduled run
+# stays skipped or failed; only the push of a record that is already appended is retried.
 #
 # Security: workflow inputs reach the shell only through env: variables, never through
 # ${{ }} inside run: (script-injection guard). DATABASE_URL is set only in step-level env of the
@@ -36,13 +52,49 @@ on:
         description: "Type LIVE to allow mode=live"
         type: string
         default: ""
+      kind:
+        description: "Lock kind recorded in each prediction (predict only)"
+        type: choice
+        options: [dispatch, weekly, final]
+        default: dispatch
+      ticker:
+        description: "Lock only this company (required for kind final)"
+        type: string
+        default: ""
+  workflow_call:
+    inputs:
+      action:
+        description: "What to run: rules, predict, stamp or upgrade"
+        type: string
+        required: true
+      mode:
+        description: "rehearsal or live"
+        type: string
+        default: rehearsal
+      quarter:
+        description: "Fiscal quarter, e.g. Q3FY27 (predict only)"
+        type: string
+        default: Q3FY27
+      confirm_live:
+        description: "LIVE to allow mode=live on a non-schedule event"
+        type: string
+        default: ""
+      kind:
+        description: "dispatch, weekly or final (predict only)"
+        type: string
+        default: dispatch
+      ticker:
+        description: "Lock only this company (required for kind final)"
+        type: string
+        default: ""
+    secrets:
+      DATABASE_URL:
+        required: true
+  schedule:
+    - cron: "0 6 * * 2"
 
 permissions:
   contents: write
-
-concurrency:
-  group: ledger
-  cancel-in-progress: false
 
 defaults:
   run:
@@ -50,29 +102,66 @@ defaults:
 
 jobs:
   lock:
-    name: ${{ inputs.action }} (${{ inputs.mode }})
+    name: ${{ inputs.action || 'predict' }} (${{ inputs.mode || 'schedule' }})
+    # Schedule events run only when the live switch is on, or when the caller explicitly asks
+    # for a rehearsal (D-19). Every other event always runs; the Guard still validates it.
+    if: ${{ github.event_name != 'schedule' || vars.LOCKS_ENABLED == 'true' || inputs.mode == 'rehearsal' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # The ONLY declaration of the ledger concurrency group in the repository. Callers declare
+    # none: a caller and a callee sharing a group deadlock. queue max keeps every waiting run
+    # in order, so a newer pending run can never replace a pending final lock.
+    concurrency:
+      group: ledger
+      cancel-in-progress: false
+      queue: max
     env:
-      ACTION: ${{ inputs.action }}
-      MODE: ${{ inputs.mode }}
-      QUARTER: ${{ inputs.quarter }}
+      ACTION: ${{ inputs.action || 'predict' }}
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'live') || 'rehearsal' }}
+      KIND: ${{ inputs.kind || (github.event_name == 'schedule' && 'weekly') || 'dispatch' }}
+      QUARTER: ${{ inputs.quarter || vars.LOCK_QUARTER || 'Q3FY27' }}
+      TICKER: ${{ inputs.ticker }}
       CONFIRM_LIVE: ${{ inputs.confirm_live }}
+      EVENT: ${{ github.event_name }}
+      LOCKS_ENABLED: ${{ vars.LOCKS_ENABLED }}
       GIT_REF: ${{ github.ref }}
     steps:
       - name: Guard
         run: |
+          export LC_ALL=C
+          if [ "$MODE" != "rehearsal" ] && [ "$MODE" != "live" ]; then
+            echo "mode must be rehearsal or live"; exit 1
+          fi
+          case "$ACTION" in
+            rules|predict|stamp|upgrade) ;;
+            *) echo "action must be rules, predict, stamp or upgrade"; exit 1 ;;
+          esac
+          case "$KIND" in
+            dispatch|weekly|final) ;;
+            *) echo "kind must be dispatch, weekly or final"; exit 1 ;;
+          esac
+          if [[ ! "$TICKER" =~ ^[A-Z0-9]{0,12}$ ]]; then
+            echo "ticker must be empty or up to 12 upper-case letters and digits"; exit 1
+          fi
+          if [ "$KIND" = "final" ] && [ -z "$TICKER" ]; then
+            echo "a final lock names exactly one company: ticker is required"; exit 1
+          fi
           if [ "$MODE" = "live" ]; then
-            if [ "$CONFIRM_LIVE" != "LIVE" ]; then
+            if [ "$EVENT" = "schedule" ]; then
+              if [ "$LOCKS_ENABLED" != "true" ]; then
+                echo "a scheduled live lock requires LOCKS_ENABLED == true"; exit 1
+              fi
+            elif [ "$CONFIRM_LIVE" != "LIVE" ]; then
               echo "mode=live requires confirm_live == LIVE"; exit 1
             fi
             if [ "$GIT_REF" != "refs/heads/main" ]; then
               echo "mode=live runs only on refs/heads/main"; exit 1
             fi
           fi
-          if ! printf '%s' "$QUARTER" | grep -Eq '^Q[1-4]FY[0-9]{2}$'; then
+          if [[ ! "$QUARTER" =~ ^Q[1-4]FY[0-9]{2}$ ]]; then
             echo "quarter must look like Q3FY27"; exit 1
           fi
+          echo "resolved: event=$EVENT action=$ACTION mode=$MODE kind=$KIND ticker=$TICKER quarter=$QUARTER"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,6 +194,21 @@ jobs:
 
       - run: uv sync --locked --group ots
 
+      - name: Verify the ledger before appending
+        if: env.ACTION == 'rules' || env.ACTION == 'predict'
+        run: |
+          if [ ! -f "$LOCK_LEDGER/ledger.jsonl" ]; then
+            if [ "$MODE" = "live" ]; then
+              echo "the live ledger file is missing: refusing to append"; exit 1
+            fi
+            echo "no rehearsal ledger yet: nothing to verify"; exit 0
+          fi
+          verify_args=("$LOCK_LEDGER/ledger.jsonl")
+          if [ "$ACTION" = "predict" ]; then
+            verify_args+=(--check-rules-files PREREGISTRATION.md config/universe.toml)
+          fi
+          python3 scripts/verify_ledger.py "${verify_args[@]}"
+
       - name: Migrate and self-check the database
         if: env.ACTION == 'rules' || env.ACTION == 'predict'
         env:
@@ -113,23 +217,13 @@ jobs:
           uv run alembic upgrade head
           uv run nowcast db check
 
-      - name: Upgrade pending proofs before a new record (predict only)
-        if: env.ACTION == 'predict'
-        run: |
-          shopt -s nullglob
-          for proof in "$LOCK_LEDGER"/proofs/*.ots; do
-            out="$(uv run ots upgrade "$proof" 2>&1 || true)"
-            echo "$(basename "$proof"): $(printf '%s' "$out" | tail -n 1)"
-          done
-          find "$LOCK_LEDGER/proofs" -name '*.ots.bak' -delete 2>/dev/null || true
-
       - name: Load the seed (predict only)
         if: env.ACTION == 'predict'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: uv run nowcast seed load --require-verified
 
-      - name: Append the record, export and commit it (git witness first)
+      - name: Append the record, export, verify and commit it (git witness first)
         id: record
         if: env.ACTION == 'rules' || env.ACTION == 'predict'
         env:
@@ -139,7 +233,10 @@ jobs:
           if [ "$ACTION" = "rules" ]; then
             uv run nowcast rules
           else
-            uv run nowcast predict --quarter "$QUARTER" --kind dispatch
+            predict_args=(--quarter "$QUARTER" --kind "$KIND")
+            if [ -n "$TICKER" ]; then predict_args+=(--ticker "$TICKER"); fi
+            if [ "$KIND" = "weekly" ]; then predict_args+=(--skip-expired); fi
+            uv run nowcast predict "${predict_args[@]}"
           fi
           code=$?
           set -e
@@ -147,12 +244,25 @@ jobs:
             echo "nowcast exited $code: nothing is committed"; exit "$code"
           fi
           uv run nowcast ledger export --out "$LOCK_LEDGER"
+          verify_args=("$LOCK_LEDGER/ledger.jsonl")
+          if [ "$ACTION" = "predict" ]; then
+            verify_args+=(--check-rules-files PREREGISTRATION.md config/universe.toml)
+          fi
+          python3 scripts/verify_ledger.py "${verify_args[@]}"
           head_line="$(uv run nowcast ledger head --ledger-dir "$LOCK_LEDGER")"
           echo "$head_line"
           seq="${head_line#seq=}"; seq="${seq%% *}"
-          git -C "$COMMIT_DIR" add -A "${LOCK_LEDGER#"$COMMIT_DIR"/}"
-          git -C "$COMMIT_DIR" commit -m "ledger: $ACTION $MODE head seq $seq (run $GITHUB_RUN_ID)"
-          git -C "$COMMIT_DIR" push origin "HEAD:refs/heads/$PUSH_REF"
+          rel="${LOCK_LEDGER#"$COMMIT_DIR"/}"
+          git -C "$COMMIT_DIR" add -- "$rel/ledger.jsonl"
+          if [ -d "$LOCK_LEDGER/snapshots" ]; then
+            git -C "$COMMIT_DIR" add -- "$rel/snapshots"
+          fi
+          if git -C "$COMMIT_DIR" diff --cached --quiet; then
+            echo "nothing new to commit"
+          else
+            git -C "$COMMIT_DIR" commit -m "ledger: $ACTION $MODE head seq $seq (run $GITHUB_RUN_ID)"
+            python3 scripts/git_push_retry.py --repo-dir "$COMMIT_DIR" --branch "$PUSH_REF"
+          fi
           echo "nowcast_code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Stamp the head with OpenTimestamps
@@ -175,9 +285,10 @@ jobs:
           mkdir -p "$LOCK_LEDGER/proofs"
           mv "$RUNNER_TEMP/$seq.ots" "$target"
           find "$LOCK_LEDGER/proofs" -name '*.ots.bak' -delete 2>/dev/null || true
-          git -C "$COMMIT_DIR" add -A .
+          rel="${LOCK_LEDGER#"$COMMIT_DIR"/}"
+          git -C "$COMMIT_DIR" add -- "$rel/proofs/$seq.ots"
           git -C "$COMMIT_DIR" commit -m "ledger: stamp $MODE seq $seq (run $GITHUB_RUN_ID)"
-          git -C "$COMMIT_DIR" push origin "HEAD:refs/heads/$PUSH_REF"
+          python3 scripts/git_push_retry.py --repo-dir "$COMMIT_DIR" --branch "$PUSH_REF"
 
       - name: Upgrade proofs and cross-check completed ones
         if: env.ACTION == 'upgrade'
@@ -211,10 +322,11 @@ jobs:
             fi
             echo "| $seq | $status | $check |" >> "$GITHUB_STEP_SUMMARY"
           done
-          if git -C "$COMMIT_DIR" status --porcelain | grep -q .; then
-            git -C "$COMMIT_DIR" add -A .
+          rel="${LOCK_LEDGER#"$COMMIT_DIR"/}"
+          if git -C "$COMMIT_DIR" status --porcelain -- "$rel/proofs" | grep -q .; then
+            git -C "$COMMIT_DIR" add -- "$rel/proofs"
             git -C "$COMMIT_DIR" commit -m "ledger: upgrade proofs $MODE (run $GITHUB_RUN_ID)"
-            git -C "$COMMIT_DIR" push origin "HEAD:refs/heads/$PUSH_REF"
+            python3 scripts/git_push_retry.py --repo-dir "$COMMIT_DIR" --branch "$PUSH_REF"
           fi
 
       - name: Fail the run if some company got a gap (exit 3 stays red)

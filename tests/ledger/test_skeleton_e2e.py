@@ -179,3 +179,84 @@ def test_live_ledger_dir_cannot_be_overridden() -> None:
     assert Settings(
         _env_file=None, database_url=PG_URL, calledit_env="live"
     ).effective_ledger_dir == Path("ledger")
+
+
+# --- D-19 guardrail 1 (Plan 02-08): rehearsal can reach only scratch targets ----------------
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize(
+    "schema",
+    [
+        None,
+        "",
+        "calledit",
+        "public",
+        "calledit_dev",
+        "calledit_ci",
+        "calledit_rehearsal2",
+        "calledit_rehearsal",
+    ],
+)
+def test_rehearsal_isolation_schema_sweep(schema: str | None) -> None:
+    accepted = schema in (None, "", "calledit_rehearsal")
+    if not accepted:
+        with pytest.raises(ValidationError):
+            Settings(
+                _env_file=None, database_url=PG_URL, calledit_env="rehearsal", db_schema=schema
+            )
+        return
+    settings = Settings(
+        _env_file=None, database_url=PG_URL, calledit_env="rehearsal", db_schema=schema
+    )
+    assert settings.effective_schema == "calledit_rehearsal"
+
+
+@pytest.mark.parametrize(
+    "ledger_dir",
+    [
+        "ledger",
+        "ledger/",
+        "./ledger",
+        "ledger/proofs",
+        str(REPO_ROOT / "ledger"),
+    ],
+)
+def test_rehearsal_isolation_refuses_the_live_ledger_directory(
+    ledger_dir: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    with pytest.raises(ValidationError) as info:
+        Settings(
+            _env_file=None, database_url=PG_URL, calledit_env="rehearsal", ledger_dir=ledger_dir
+        )
+    message = str(info.value)
+    assert "cannot use the live ledger directory" in message
+    assert "pooler.example.com" not in message  # never the URL
+    assert str(REPO_ROOT) not in message  # never the path value
+
+
+def test_rehearsal_isolation_accepts_the_scratch_ledger_directory(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    for accepted in ("rehearsal/ledger", "build/rehearsal/ledger", "ledger2", "my-ledger"):
+        settings = Settings(
+            _env_file=None, database_url=PG_URL, calledit_env="rehearsal", ledger_dir=accepted
+        )
+        assert settings.effective_ledger_dir == Path(accepted)
+        assert settings.effective_ledger_dir != Path("ledger")
+    default = Settings(_env_file=None, database_url=PG_URL, calledit_env="rehearsal")
+    assert default.effective_ledger_dir != Path("ledger")
+
+
+def test_rehearsal_isolation_leaves_other_environments_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    # dev keeps its freedom (the rule is rehearsal-only); live still cannot override at all.
+    dev = Settings(_env_file=None, database_url=PG_URL, calledit_env="dev", ledger_dir="ledger")
+    assert dev.ledger_dir == Path("ledger")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, database_url=PG_URL, calledit_env="live", ledger_dir="ledger")
