@@ -15,6 +15,14 @@ Order of checks (any failure before the first append appends nothing):
    plausible reveal``) and no stored reveal event has an early bound ``<= now`` (D-14, D-27);
 4. if every company was refused, stop with ``EXIT_REFUSED``.
 
+Two optional narrowings exist, and neither changes a default:
+
+- ``tickers`` locks only the named enabled companies (a final lock is one company);
+- ``skip_expired`` reports a company past its earliest plausible reveal as ``SKIPPED`` instead
+  of refusing it, so a weekly run after one company's reveal window is not red for that reason.
+  Every other refusal (a known reveal event, a quarter not started) still refuses and still
+  counts, and a gap record is never hidden.
+
 Then, per company in sorted ticker order, each in its own transaction:
 
 - a ``BaselineResult`` is appended as a ``prediction`` record (D-12, interval ``none``);
@@ -32,6 +40,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
@@ -46,7 +55,7 @@ from calledit_data.pit.reader import PointInTimeReader
 from sqlalchemy.engine import make_url
 
 from nowcaster.baseline import BaselineRefusal, BaselineResult, compute_baseline
-from nowcaster.exit_codes import EXIT_ENV, EXIT_OK, EXIT_PARTIAL, EXIT_REFUSED
+from nowcaster.exit_codes import EXIT_ENV, EXIT_OK, EXIT_PARTIAL, EXIT_REFUSED, EXIT_USAGE
 from nowcaster.ledger.canonical import CanonicalError, format_ts
 from nowcaster.ledger.chain import AppendedRecord, Builder, ForkError, RecordError, append_record
 from nowcaster.ledger.records import (
@@ -75,7 +84,7 @@ class LockRefused(RuntimeError):
 @dataclass(frozen=True)
 class CompanyOutcome:
     ticker: str
-    status: Literal["locked", "gap", "refused"]
+    status: Literal["locked", "gap", "refused", "skipped"]
     detail: str
     seq: int | None = None
     hash: str | None = None
@@ -85,6 +94,8 @@ class CompanyOutcome:
             return f"{self.ticker} LOCKED seq={self.seq} hash={self.hash}"
         if self.status == "gap":
             return f"{self.ticker} GAP seq={self.seq} {self.detail}"
+        if self.status == "skipped":
+            return f"{self.ticker} SKIPPED {self.detail}"
         return f"{self.ticker} REFUSED {self.detail}"
 
 
@@ -93,6 +104,7 @@ class LockReport:
     exit_code: int
     appended: list[AppendedRecord] = field(default_factory=list)
     refused: dict[str, str] = field(default_factory=dict)
+    skipped: dict[str, str] = field(default_factory=dict)
     gaps: list[str] = field(default_factory=list)
     outcomes: list[CompanyOutcome] = field(default_factory=list)
     message: str = ""
@@ -231,7 +243,13 @@ def _guard(
 
 
 def _execute(
-    settings: Settings, quarter: FiscalQuarter, kind: str, now: datetime, report: LockReport
+    settings: Settings,
+    quarter: FiscalQuarter,
+    kind: str,
+    now: datetime,
+    report: LockReport,
+    tickers: Sequence[str] | None = None,
+    skip_expired: bool = False,
 ) -> None:
     live = settings.calledit_env == "live"
     if live:
@@ -246,6 +264,13 @@ def _execute(
     companies = sorted(universe.enabled(), key=lambda c: c.ticker)
     if not companies:
         raise LockRefused("no enabled company in the universe config")
+    if tickers is not None:
+        # Validated before the database is read: an unknown name appends nothing (usage error).
+        enabled = {c.ticker for c in companies}
+        wanted = set(tickers)
+        if not wanted or not wanted <= enabled:
+            raise LockRefused("ticker is not an enabled company in the universe", EXIT_USAGE)
+        companies = [c for c in companies if c.ticker in wanted]
     if live:
         problems = universe.unconfirmed()  # live locks hash ISINs and breaks permanently
         if problems:
@@ -293,9 +318,17 @@ def _execute(
             if reason is None:
                 lockable.append(company)
                 continue
+            if skip_expired and reason.startswith("past_earliest_plausible_reveal"):
+                report.skipped[company.ticker] = reason
+                report.outcomes.append(CompanyOutcome(company.ticker, "skipped", reason))
+                continue
             report.refused[company.ticker] = reason
             report.outcomes.append(CompanyOutcome(company.ticker, "refused", reason))
         if not lockable:
+            if report.skipped and not report.refused:
+                report.message = "nothing to lock: every selected company is past its reveal window"
+                report.exit_code = EXIT_OK
+                return
             raise LockRefused(
                 "every enabled company was refused by the lock guard; nothing appended"
             )
@@ -359,15 +392,25 @@ def _execute(
 
 
 def run_lock(
-    settings: Settings, quarter: FiscalQuarter, kind: LockKind, *, now: datetime
+    settings: Settings,
+    quarter: FiscalQuarter,
+    kind: LockKind,
+    *,
+    now: datetime,
+    tickers: Sequence[str] | None = None,
+    skip_expired: bool = False,
 ) -> LockReport:
-    """Lock every enabled company for ``quarter`` at ``now`` (the one and only lock instant)."""
+    """Lock every enabled company for ``quarter`` at ``now`` (the one and only lock instant).
+
+    ``tickers`` narrows the run to those enabled companies; ``skip_expired`` turns the
+    past-the-reveal-window refusal into a reported skip (see the module docstring).
+    """
     _check_now(now)
     if kind not in LOCK_KINDS:
         raise ValueError(f"kind must be one of {', '.join(LOCK_KINDS)}")
     report = LockReport(exit_code=EXIT_ENV)
     try:
-        _execute(settings, quarter, kind, now, report)
+        _execute(settings, quarter, kind, now, report, tickers, skip_expired)
     except LockRefused as exc:
         report.exit_code = exc.exit_code
         report.message = str(exc)

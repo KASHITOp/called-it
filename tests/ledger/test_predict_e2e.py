@@ -11,6 +11,7 @@ import hashlib
 import itertools
 import json
 import re
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -168,7 +169,7 @@ def test_predict_without_a_rules_record_is_refused(lock_env: LockEnv) -> None:
     assert lock_env.count() == 0
 
 
-def test_predict_help_lists_the_exit_codes_and_only_two_options() -> None:
+def test_predict_help_lists_the_exit_codes_and_only_the_allowed_options() -> None:
     from typer.testing import CliRunner
 
     result = CliRunner().invoke(app, ["predict", "--help"])
@@ -176,7 +177,7 @@ def test_predict_help_lists_the_exit_codes_and_only_two_options() -> None:
     for code in ("0 every", "3 some", "4 nothing", "5 environment"):
         assert code in " ".join(result.output.split()), code
     options = set(re.findall(r"--[a-z-]+", result.output)) - {"--help"}
-    assert options == {"--quarter", "--kind"}
+    assert options == {"--quarter", "--kind", "--ticker", "--skip-expired"}
 
 
 def test_the_frozen_v1_field_sets() -> None:
@@ -210,3 +211,131 @@ def test_prereg_bytes_constant_is_what_the_rules_record_hashes(lock_env: LockEnv
     assert lock_env.rules().exit_code == 0
     payload = lock_env.rows()[0]["payload"]
     assert payload["document_sha256"] == hashlib.sha256(PREREG_BYTES).hexdigest()
+
+
+# --- Plan 02-08: --ticker and --skip-expired --------------------------------------------------
+
+DMART_EPR = datetime(2026, 12, 31, 18, 30, 0, tzinfo=UTC)  # 2027-01-01 00:00 IST
+ETERNAL_EPR = datetime(2027, 1, 6, 18, 30, 0, tzinfo=UTC)  # 2027-01-07 00:00 IST
+
+
+def _ready(lock_env: LockEnv) -> LockEnv:
+    lock_env.load_seed()
+    assert lock_env.rules().exit_code == 0
+    return lock_env
+
+
+def _tickers(lock_env: LockEnv) -> list[str]:
+    return [r["payload"]["ticker"] for r in lock_env.rows()[1:]]
+
+
+def test_ticker_filter_locks_only_that_company_as_a_final_lock(lock_env: LockEnv) -> None:
+    _ready(lock_env)
+    result = lock_env.predict("Q3FY27", LOCK_TIME, "--kind", "final", "--ticker", "DMART")
+    assert result.exit_code == EXIT_OK, result.output
+    assert _tickers(lock_env) == ["DMART"]
+    assert {r["payload"]["lock_kind"] for r in lock_env.rows()[1:]} == {"final"}
+    assert "ETERNAL" not in result.output
+    assert "TITAN" not in result.output
+
+
+def test_ticker_may_repeat_and_an_unknown_ticker_is_a_usage_error(lock_env: LockEnv) -> None:
+    _ready(lock_env)
+    bad = lock_env.predict("Q3FY27", LOCK_TIME, "--ticker", "DMART", "--ticker", "NOPE")
+    assert bad.exit_code == 2, bad.output
+    assert "not an enabled company" in bad.output
+    assert lock_env.count() == 1  # nothing appended, not even DMART
+    ok = lock_env.predict("Q3FY27", LOCK_TIME, "--ticker", "DMART", "--ticker", "TITAN")
+    assert ok.exit_code == EXIT_OK, ok.output
+    assert _tickers(lock_env) == ["DMART", "TITAN"]
+
+
+def test_skip_expired_reports_the_expired_company_and_exits_0(lock_env: LockEnv) -> None:
+    _ready(lock_env)
+    result = lock_env.predict("Q3FY27", DMART_EPR, "--skip-expired")
+    assert result.exit_code == EXIT_OK, result.output
+    assert "DMART SKIPPED past_earliest_plausible_reveal" in result.output
+    assert _tickers(lock_env) == ["ETERNAL", "TITAN"]
+
+
+def test_without_skip_expired_the_same_run_is_still_exit_3(lock_env: LockEnv) -> None:
+    _ready(lock_env)
+    result = lock_env.predict("Q3FY27", DMART_EPR)
+    assert result.exit_code == EXIT_PARTIAL, result.output
+    assert "DMART REFUSED past_earliest_plausible_reveal" in result.output
+
+
+def test_skip_expired_with_everything_expired_appends_nothing_and_exits_0(
+    lock_env: LockEnv,
+) -> None:
+    _ready(lock_env)
+    result = lock_env.predict("Q3FY27", ETERNAL_EPR, "--skip-expired")
+    assert result.exit_code == EXIT_OK, result.output
+    assert result.output.count(" SKIPPED past_earliest_plausible_reveal") == 3
+    assert "nothing to lock" in result.output
+    assert lock_env.count() == 1
+    plain = lock_env.predict("Q3FY27", ETERNAL_EPR)
+    assert plain.exit_code == EXIT_REFUSED, plain.output
+
+
+def test_skip_expired_never_hides_another_refusal(lock_env: LockEnv) -> None:
+    from calledit_data.store.writer import RevealEventIn
+
+    from tests.leakage.store_helpers import add_events
+
+    _ready(lock_env)
+    event = RevealEventIn(
+        ticker="TITAN",
+        fiscal_quarter="Q3FY27",
+        event_kind="business_update",
+        event_at=datetime(2026, 11, 28, 2, 0, tzinfo=UTC),
+        availability_basis="exchange_timestamp",
+        source_ref="https://example.invalid/synthetic-fixture",
+    )
+    add_events(lock_env.engine, [event], datetime(2026, 11, 28, 3, 0, 0, tzinfo=UTC))
+    # DMART expired (skipped), TITAN refused for a known reveal event, ETERNAL locks: exit 3.
+    mixed = lock_env.predict("Q3FY27", DMART_EPR, "--skip-expired")
+    assert mixed.exit_code == EXIT_PARTIAL, mixed.output
+    assert "DMART SKIPPED" in mixed.output
+    assert "TITAN REFUSED reveal_event_known" in mixed.output
+    assert _tickers(lock_env) == ["ETERNAL"]
+
+
+def test_skip_expired_with_only_expired_and_refused_companies_is_exit_4(
+    lock_env: LockEnv,
+) -> None:
+    from calledit_data.store.writer import RevealEventIn
+
+    from tests.leakage.store_helpers import add_events
+
+    _ready(lock_env)
+    event = RevealEventIn(
+        ticker="ETERNAL",
+        fiscal_quarter="Q3FY27",
+        event_kind="results",
+        event_at=datetime(2026, 11, 28, 2, 0, tzinfo=UTC),
+        availability_basis="exchange_timestamp",
+        source_ref="https://example.invalid/synthetic-fixture",
+    )
+    add_events(lock_env.engine, [event], datetime(2026, 11, 28, 3, 0, 0, tzinfo=UTC))
+    # DMART and TITAN expired (skipped), ETERNAL refused for a known event: nothing appended.
+    result = lock_env.predict(
+        "Q3FY27", datetime(2027, 1, 1, 18, 30, 0, tzinfo=UTC), "--skip-expired"
+    )
+    assert result.exit_code == EXIT_REFUSED, result.output
+    assert "ETERNAL REFUSED reveal_event_known" in result.output
+    assert lock_env.count() == 1
+
+
+def test_quarter_not_started_is_still_refused_with_skip_expired(lock_env: LockEnv) -> None:
+    _ready(lock_env)
+    result = lock_env.predict("Q4FY27", LOCK_TIME, "--skip-expired")
+    assert result.exit_code == EXIT_REFUSED, result.output
+    assert result.output.count("REFUSED quarter_not_started") == 3
+
+
+def test_a_gap_still_gives_exit_3_with_the_new_options(lock_env: LockEnv) -> None:
+    assert lock_env.rules().exit_code == 0  # no seed: every company gaps
+    result = lock_env.predict("Q3FY27", LOCK_TIME, "--skip-expired", "--ticker", "DMART")
+    assert result.exit_code == EXIT_PARTIAL, result.output
+    assert result.output.count(" GAP seq=") == 1

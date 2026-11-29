@@ -386,12 +386,25 @@ def predict(
     kind: Annotated[
         LockKindOption, typer.Option("--kind", help="Lock kind recorded in the payload.")
     ] = LockKindOption.dispatch,
+    ticker: Annotated[
+        list[str] | None,
+        typer.Option("--ticker", help="Lock only this enabled company (repeatable)."),
+    ] = None,
+    skip_expired: Annotated[
+        bool,
+        typer.Option(
+            "--skip-expired",
+            help="Report a company past its earliest plausible reveal as SKIPPED, not refused.",
+        ),
+    ] = False,
 ) -> None:
     """Lock the baseline for every enabled company, now (no other lock time exists).
 
     Appends a prediction (or a gap) per company. Refuses quarters that are
     not live, companies past their deadline, and any run whose rules or
-    universe changed since the latest rules record.
+    universe changed since the latest rules record. With --skip-expired a
+    company past its deadline is reported SKIPPED (exit 0 when nothing else
+    is wrong); every other refusal and every gap still counts.
     """
     try:
         fq = FiscalQuarter.parse(quarter)
@@ -400,7 +413,14 @@ def predict(
         raise typer.Exit(2) from None
     settings = _settings_or_exit()
     now = now_utc()
-    report = run_lock(settings, fq, cast(LockKind, kind.value), now=now)
+    report = run_lock(
+        settings,
+        fq,
+        cast(LockKind, kind.value),
+        now=now,
+        tickers=ticker,
+        skip_expired=skip_expired,
+    )
     typer.echo(f"quarter: {fq.label}")
     typer.echo(f"locked_at: {format_ts(now)}")
     typer.echo(f"kind: {kind.value}")

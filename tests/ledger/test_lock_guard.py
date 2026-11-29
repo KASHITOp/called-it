@@ -229,8 +229,10 @@ def test_predict_has_no_time_override_option() -> None:
     command = typer.main.get_command(app).commands["predict"]  # type: ignore[attr-defined]
     names = {p.name for p in command.params if p.name}
     opts = {o.lstrip("-") for p in command.params for o in getattr(p, "opts", [])}
-    assert names == {"quarter", "kind"}
-    assert opts == {"quarter", "kind"}
+    # Plan 02-08 widened the set deliberately: --ticker and --skip-expired narrow WHICH companies
+    # lock; neither can name a time, and the time-word checks below still cover every name.
+    assert names == {"quarter", "kind", "ticker", "skip_expired"}
+    assert opts == {"quarter", "kind", "ticker", "skip-expired"}
     for name in names | opts:
         assert _TIME_WORD.fullmatch(name) is None, name
         assert _TIME_NAME.search(name) is None, name
