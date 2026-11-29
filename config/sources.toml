@@ -1,0 +1,25 @@
+# CALLED IT. forward-collector configuration (Phase 2, DATA-04..07). Research and educational use only.
+#
+# This file is deliberately NOT hashed: it is not part of the rules record, so editing it never
+# stops an unattended lock. The hashed files are PREREGISTRATION.md and config/universe.toml;
+# never put collector settings there. Hosts a collector may contact are derived from the three
+# fetched endpoint URLs below (the Apple chart, the Apple lookup and the Play details page).
+# Strings stay printable ASCII.
+
+schema_version = "sources-1"
+
+[http]
+user_agent = "called-it-nowcaster/0.1 (research and educational use only; +https://github.com/KASHITOp/called-it)"
+timeout_seconds = 20
+max_retries = 3
+max_response_bytes = 2000000
+
+[apple]
+# India top-free chart, limit 100 only (limit 50 and 200 answer 504, RESEARCH Pitfall 12).
+rss_url = "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps.json"
+# One batched lookup per day for every configured app id.
+lookup_url = "https://itunes.apple.com/lookup"
+country = "in"
+
+# Play app-details entries (play_apps) and careers decisions (careers) are added by Plan 02-06.
+# Both lists are empty here; the collector reads them generically.

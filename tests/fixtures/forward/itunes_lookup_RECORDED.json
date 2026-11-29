@@ -1,0 +1,83 @@
+{
+ "resultCount": 6,
+ "results": [
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 1121933197,
+   "trackName": "DMart Ready Online Grocery App",
+   "bundleId": "in.dmart.iOSApp",
+   "primaryGenreName": "Shopping",
+   "sellerName": "Avenue E-Commerce Ltd",
+   "version": "5.9.7",
+   "averageUserRating": 4.76509,
+   "userRatingCount": 58121,
+   "userRatingCountForCurrentVersion": 58121
+  },
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 434613896,
+   "trackName": "Zomato: Food Delivery & Dining",
+   "bundleId": "com.zomato.zomato",
+   "primaryGenreName": "Food & Drink",
+   "sellerName": "Zomato Media Pvt. Ltd.",
+   "version": "27.9.1",
+   "averageUserRating": 4.66048,
+   "userRatingCount": 6246647,
+   "userRatingCountForCurrentVersion": 6246647
+  },
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 960335206,
+   "trackName": "Blinkit: Groceries & more",
+   "bundleId": "com.grofers.consumer",
+   "primaryGenreName": "Food & Drink",
+   "sellerName": "BLINK COMMERCE PRIVATE LIMITED",
+   "version": "19.02.0",
+   "averageUserRating": 4.66397,
+   "userRatingCount": 3965232,
+   "userRatingCountForCurrentVersion": 3965232
+  },
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 6670536058,
+   "trackName": "District: Movies Events Dining",
+   "bundleId": "com.district.prod",
+   "primaryGenreName": "Lifestyle",
+   "sellerName": "Zomato Media Pvt. Ltd.",
+   "version": "2.84.1",
+   "averageUserRating": 4.8046,
+   "userRatingCount": 289720,
+   "userRatingCountForCurrentVersion": 289720
+  },
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 1494086207,
+   "trackName": "Tanishq (A TATA Product)",
+   "bundleId": "com.titancompany.tanishqapp",
+   "primaryGenreName": "Shopping",
+   "sellerName": "Titan Company Limited",
+   "version": "2.4.1",
+   "averageUserRating": 4.76848,
+   "userRatingCount": 49127,
+   "userRatingCountForCurrentVersion": 49127
+  },
+  {
+   "wrapperType": "software",
+   "kind": "software",
+   "trackId": 990574630,
+   "trackName": "CaratLane - A TATA Product",
+   "bundleId": "com.caratlane.retail",
+   "primaryGenreName": "Shopping",
+   "sellerName": "CaratLane Trading Private Limited",
+   "version": "9.3.9",
+   "averageUserRating": 4.63034,
+   "userRatingCount": 14175,
+   "userRatingCountForCurrentVersion": 14175
+  }
+ ]
+}

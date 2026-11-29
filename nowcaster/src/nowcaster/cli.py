@@ -6,6 +6,8 @@ Every failure exits non-zero with a fixed message that never contains the DATABA
 
 from __future__ import annotations
 
+import os
+import re
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -20,10 +22,18 @@ from calledit_data.calendar.reveal import (
     reveal_calendar,
 )
 from calledit_data.calendar.tz import to_ist
+from calledit_data.collectors.forward import ForwardPlan, RunResult, run_forward, source_names
+from calledit_data.collectors.sources import SourcesError, load_sources
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
+from calledit_data.db.schema import collector_runs
 from calledit_data.db.scratch import ScratchGuardError, drop_scratch_schema
-from calledit_data.db.settings import LiveContextError, Settings, get_settings
+from calledit_data.db.settings import (
+    LiveContextError,
+    Settings,
+    get_settings,
+    require_live_write_context,
+)
 from calledit_data.pit.reader import PointInTimeReader
 from calledit_data.seed.loader import (
     CANONICAL_SEED_PATH,
@@ -43,7 +53,7 @@ from nowcaster.baseline import (
     window_for,
 )
 from nowcaster.clock import now_utc
-from nowcaster.exit_codes import EXIT_CODE_HELP
+from nowcaster.exit_codes import EXIT_CODE_HELP, EXIT_ENV, EXIT_PARTIAL
 from nowcaster.ledger.canonical import CanonicalError, format_money, format_ts
 from nowcaster.ledger.chain import ForkError, RecordError
 from nowcaster.ledger.export import ExportError, export_ledger
@@ -463,6 +473,170 @@ def official(
             typer.echo(f"  per_model: {models} (headline is the overall last valid lock)")
         for text in call.notes:
             typer.echo(f"  note: {text}")
+
+
+COLLECT_EXIT_HELP = (
+    "Exit codes: 0 every run ok or unavailable; 3 at least one run failed (the others are "
+    "still written); 5 database failure; 2 bad arguments; 1 refused (a live write outside "
+    "GitHub Actions on main, or an unreadable configuration)."
+)
+_RUN_ID_RE = re.compile(r"[0-9]{1,20}")
+_GIT_SHA_RE = re.compile(r"[0-9a-f]{40}")
+
+
+def _github_run_meta() -> tuple[str | None, str | None]:
+    """GitHub run id and commit sha for the run log; anything malformed is simply left out."""
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    sha = os.environ.get("GITHUB_SHA", "")
+    return (
+        run_id if _RUN_ID_RE.fullmatch(run_id) else None,
+        sha if _GIT_SHA_RE.fullmatch(sha) else None,
+    )
+
+
+def _run_line(result: RunResult) -> str:
+    error = "none" if result.error is None else result.error
+    return (
+        f"{result.source} {result.subject} {result.status} rows={result.rows_written} error={error}"
+    )
+
+
+@app.command("collect", epilog=COLLECT_EXIT_HELP)
+def collect(
+    forward: Annotated[
+        bool, typer.Option("--forward", help="Collect the forward-only signals now.")
+    ] = False,
+    source: Annotated[
+        list[str] | None,
+        typer.Option("--source", help="Collect only this source (repeatable); default all."),
+    ] = None,
+    sources: Annotated[
+        Path, typer.Option("--sources", help="Collector configuration (unhashed).")
+    ] = Path("config/sources.toml"),
+) -> None:
+    """Fetch the forward-only signals and append them, with one run-log row per subject."""
+    if not forward:
+        typer.echo("collect: refused: pass --forward (the only collection mode)", err=True)
+        raise typer.Exit(2)
+    known = source_names()
+    unknown = [name for name in source or [] if name not in known]
+    if unknown:
+        typer.echo(f"collect: refused: unknown source; known sources: {', '.join(known)}", err=True)
+        raise typer.Exit(2)
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "collect")
+    try:
+        config = load_sources(sources)
+    except SourcesError as exc:
+        typer.echo(f"collect: refused: {exc}", err=True)
+        raise typer.Exit(1) from None
+    enabled = loaded.enabled()
+    plan = ForwardPlan(
+        sources=config,
+        apple_apps=tuple((c.ticker, app_id) for c in enabled for app_id in c.apple_app_ids),
+    )
+    if not plan.tickers() <= {c.ticker for c in enabled}:
+        typer.echo(
+            "collect: refused: the sources config names a company that is not enabled", err=True
+        )
+        raise typer.Exit(2)
+    try:
+        require_live_write_context(settings)
+    except LiveContextError as exc:
+        typer.echo(f"collect: refused: {exc}", err=True)
+        raise typer.Exit(1) from None
+    github_run_id, code_git_sha = _github_run_meta()
+    engine = None
+    results: list[RunResult] = []
+
+    def show(result: RunResult) -> None:
+        results.append(result)
+        typer.echo(_run_line(result))
+
+    try:
+        engine = make_engine(settings)
+        run_forward(
+            engine,
+            plan,
+            now_utc,
+            only=source or None,
+            on_result=show,
+            github_run_id=github_run_id,
+            code_git_sha=code_git_sha,
+        )
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"collect: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if any(result.status == "failed" for result in results):
+        raise typer.Exit(EXIT_PARTIAL)
+
+
+@app.command("runs")
+def runs(
+    limit: Annotated[
+        int, typer.Option("--limit", min=1, max=1000, help="How many runs to show.")
+    ] = 30,
+    source: Annotated[
+        str | None, typer.Option("--source", help="Only runs of this run-log source.")
+    ] = None,
+) -> None:
+    """Show the collector run log, newest first (source, subject, status, rows, error)."""
+    settings = _settings_or_exit()
+    if settings.backend == "sqlite":
+        database = make_url(settings.database_url.get_secret_value()).database or ""
+        if database in ("", ":memory:") or not Path(database).is_file():
+            typer.echo("runs: no run log (no local database; run: uv run alembic upgrade head)")
+            raise typer.Exit(1)
+    engine = None
+    try:
+        engine = make_engine(settings)
+        with engine.connect() as conn:
+            if not sa.inspect(conn).has_table("collector_runs", schema=settings.effective_schema):
+                typer.echo("runs: no run log (run: uv run alembic upgrade head)")
+                raise typer.Exit(1)
+            query = sa.select(collector_runs).order_by(collector_runs.c.run_id.desc()).limit(limit)
+            if source is not None:
+                query = query.where(collector_runs.c.source == source)
+            rows = conn.execute(query).all()
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"runs: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    header = (
+        "run_id",
+        "finished_at",
+        "period_date",
+        "source",
+        "subject",
+        "status",
+        "rows",
+        "error",
+    )
+    table = [header] + [
+        (
+            str(row.run_id),
+            format_ts(row.finished_at),
+            row.period_date.isoformat(),
+            row.source,
+            row.subject,
+            row.status,
+            str(row.rows_written),
+            "none" if row.error is None else row.error,
+        )
+        for row in rows
+    ]
+    widths = [max(len(line[i]) for line in table) for i in range(len(header))]
+    for line in table:
+        typer.echo(
+            "  ".join(cell.ljust(width) for cell, width in zip(line, widths, strict=True)).rstrip()
+        )
+    if not rows:
+        typer.echo("(no runs recorded)")
 
 
 @seed_app.command("load")
