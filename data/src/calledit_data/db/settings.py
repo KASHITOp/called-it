@@ -83,6 +83,17 @@ def _normalise_url(raw: str) -> str:
     return text
 
 
+def _is_live_ledger_path(candidate: Path) -> bool:
+    """True when ``candidate`` is the live ``ledger/`` directory or lies inside it.
+
+    Both sides are resolved against the working directory and case-normalised, so ``ledger/``,
+    ``./ledger``, ``ledger/proofs`` and the absolute path of the directory all match.
+    """
+    live = Path(os.path.normcase(str(Path("ledger").resolve())))
+    other = Path(os.path.normcase(str(candidate.resolve())))
+    return other == live or live in other.parents
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -140,6 +151,9 @@ class Settings(BaseSettings):
         if env == "rehearsal":
             if self.db_schema not in (None, REHEARSAL_SCHEMA):
                 raise ValueError("CALLEDIT_ENV=rehearsal always uses the schema calledit_rehearsal")
+            if self.ledger_dir is not None and _is_live_ledger_path(self.ledger_dir):
+                # D-19 guardrail 1: a rehearsal export can never land in the live ledger/.
+                raise ValueError("CALLEDIT_ENV=rehearsal cannot use the live ledger directory")
             return self
         if backend == "postgresql":
             if env == "test" and self.db_schema is None:
