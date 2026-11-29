@@ -148,6 +148,31 @@ def source_names() -> tuple[str, ...]:
     return tuple(registry())
 
 
+def expected_runs(plan: ForwardPlan) -> tuple[tuple[str, str], ...]:
+    """The ``(source, subject)`` pairs a healthy day of ``run_forward`` (every source) must write.
+
+    The watchdog (Plan 02-10) and the collectors share this one definition: ``apple_rss`` with
+    subject ``*`` and ``apple_lookup`` per distinct app id (only when an app id is configured),
+    ``play_details`` per configured package, and ``careers`` per careers entry. A test pins that a
+    mocked healthy run writes exactly these pairs, so the two can never drift apart.
+    """
+    # Local imports: the source modules import this module's result types (as in ``registry``).
+    from calledit_data.collectors.apple import LOOKUP_SOURCE, RSS_SOURCE
+    from calledit_data.collectors.careers import CAREERS_SOURCE
+    from calledit_data.collectors.play import PLAY_SOURCE
+
+    pairs: list[tuple[str, str]] = []
+    app_ids = plan.apple_app_ids
+    if app_ids:
+        pairs.append((RSS_SOURCE, "*"))
+        pairs.extend((LOOKUP_SOURCE, app_id) for app_id in app_ids)
+    config = plan.sources
+    if config.play is not None:
+        pairs.extend((PLAY_SOURCE, app.package_id) for app in config.play_apps)
+    pairs.extend((CAREERS_SOURCE, entry.ticker) for entry in config.careers)
+    return tuple(pairs)
+
+
 def _write(
     engine: sa.Engine,
     subjects: Sequence[SubjectResult],
@@ -271,6 +296,7 @@ __all__ = [
     "SeriesSpec",
     "SourceContext",
     "SubjectResult",
+    "expected_runs",
     "registry",
     "run_forward",
     "source_names",
