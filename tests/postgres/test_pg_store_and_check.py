@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -17,9 +17,11 @@ import sqlalchemy as sa
 from alembic import command
 from calledit_data.db.check import run_db_check
 from calledit_data.db.schema import PG_REQUIRED_TRIGGERS
+from calledit_data.store.runs import CollectorRunIn, insert_collector_run
 from calledit_data.store.writer import (
     ObservationIn,
     RevealEventIn,
+    StoreError,
     ensure_series,
     insert_observations,
     insert_reveal_events,
@@ -35,11 +37,14 @@ postgres = pytest.mark.postgres
 
 INGESTED = datetime(2026, 11, 20, 3, 0, 0, tzinfo=UTC)
 AVAILABLE = datetime(2026, 10, 11, 12, 0, 0, tzinfo=UTC)
+FETCHED = datetime(2026, 12, 1, 3, 30, 0, tzinfo=UTC)  # SYNTHETIC forward fetch time
+FORWARD_KEY = "rank.appstore.zomato"
 runner = CliRunner()
 
 
 def seed_store(scratch: ScratchDb) -> None:
-    """One series, one observation and one reveal event, written through the real writer."""
+    """One series, one observation, one reveal event, one forward observation and one run-log
+    row, written through the real writers (all values SYNTHETIC)."""
     with scratch.engine.begin() as conn:
         ensure_series(
             conn,
@@ -81,6 +86,44 @@ def seed_store(scratch: ScratchDb) -> None:
             ],
             INGESTED,
         )
+        ensure_series(
+            conn,
+            FORWARD_KEY,
+            "appstore",
+            "rank",
+            "zomato",
+            "rank",
+            "daily",
+            "forward_collected",
+        )
+        insert_observations(
+            conn,
+            [
+                ObservationIn(
+                    series_key=FORWARD_KEY,
+                    period_date=date(2026, 12, 1),
+                    value=Decimal("12.000000"),
+                    available_at=FETCHED,
+                    availability_basis="collector_fetch_time",
+                    source_ref="synthetic-forward-source",
+                    vintage="first_reported",
+                    source_kind="forward_collected",
+                )
+            ],
+            FETCHED + timedelta(seconds=5),
+        )
+        insert_collector_run(
+            conn,
+            CollectorRunIn(
+                source="appstore_rss",
+                subject="in_top_free",
+                status="failed",
+                rows_written=0,
+                error="http_503",
+                started_at=FETCHED,
+                finished_at=FETCHED + timedelta(seconds=3),
+            ),
+        )
 
 
 def count(scratch: ScratchDb, table: str) -> int:
@@ -94,6 +137,7 @@ def store(pg_scratch: ScratchDb) -> ScratchDb:
     assert count(pg_scratch, "series") >= 1
     assert count(pg_scratch, "observations") >= 1
     assert count(pg_scratch, "reveal_events") >= 1
+    assert count(pg_scratch, "collector_runs") >= 1
     return pg_scratch
 
 
@@ -113,6 +157,9 @@ STORE_MUTATIONS = {
     "series-delete": "DELETE FROM {t}",
     # series is referenced by observations: CASCADE keeps Postgres from raising the FK error first.
     "series-truncate": "TRUNCATE {t} CASCADE",
+    "collector_runs-update": "UPDATE {t} SET status = 'ok'",
+    "collector_runs-delete": "DELETE FROM {t}",
+    "collector_runs-truncate": "TRUNCATE {t}",
 }
 
 
@@ -127,6 +174,61 @@ def test_store_mutation_is_refused(store: ScratchDb, case: str) -> None:
             conn.exec_driver_sql(statement)
         conn.rollback()
     assert count(store, table) == before >= 1
+
+
+@postgres
+def test_forward_observation_and_run_row_were_written_through_the_production_writers(
+    store: ScratchDb,
+) -> None:
+    with store.engine.connect() as conn:
+        forward = conn.exec_driver_sql(
+            f"SELECT s.series_key, o.availability_basis, o.source_kind, o.vintage "
+            f"FROM {store.q('observations')} o JOIN {store.q('series')} s "
+            f"ON s.series_id = o.series_id WHERE s.series_key = '{FORWARD_KEY}'"
+        ).one()
+        run = conn.exec_driver_sql(
+            f"SELECT status, rows_written, error, period_date::text "
+            f"FROM {store.q('collector_runs')}"
+        ).one()
+    assert tuple(forward) == (
+        FORWARD_KEY,
+        "collector_fetch_time",
+        "forward_collected",
+        "first_reported",
+    )
+    assert tuple(run) == ("failed", 0, "http_503", "2026-12-01")  # 09:00 IST on 1 Dec
+
+
+@postgres
+def test_run_log_rows_accumulate_and_a_failed_run_cannot_claim_rows(store: ScratchDb) -> None:
+    before = count(store, "collector_runs")
+    with store.engine.begin() as conn:
+        insert_collector_run(
+            conn,
+            CollectorRunIn(
+                source="appstore_rss",
+                subject="in_top_free",
+                status="ok",
+                rows_written=6,
+                started_at=FETCHED + timedelta(days=1),
+                finished_at=FETCHED + timedelta(days=1, seconds=2),
+            ),
+        )
+    assert count(store, "collector_runs") == before + 1
+    with pytest.raises(StoreError, match="rows_written 0"), store.engine.begin() as conn:
+        insert_collector_run(
+            conn,
+            CollectorRunIn(
+                source="appstore_rss",
+                subject="in_top_free",
+                status="failed",
+                rows_written=2,
+                error="http_503",
+                started_at=FETCHED,
+                finished_at=FETCHED,
+            ),
+        )
+    assert count(store, "collector_runs") == before + 1
 
 
 @postgres
@@ -188,6 +290,9 @@ def test_run_db_check_is_ok_on_a_fresh_scratch_schema(fresh_scratch: ScratchDb) 
     assert "replication_role: ok" in lines
     assert all(f"rls {t}: ok" in lines for t in ("predictions", "series", "observations"))
     assert "rls reveal_events: ok" in lines
+    assert "rls collector_runs: ok" in lines
+    assert "trigger collector_runs_no_update_delete: ok" in lines
+    assert "trigger collector_runs_no_truncate: ok" in lines
     assert not [line for line in lines if "FAIL" in line]
 
 
@@ -205,6 +310,25 @@ def test_db_check_fails_on_disabled_trigger(check_scratch: ScratchDb) -> None:
         failing = [line for line in lines[:-1] if "FAIL" in line]
         assert len(failing) == 1 and failing[0].startswith(
             "trigger predictions_no_update_delete: FAIL"
+        ), lines
+        assert lines[-1] == "result: FAIL"
+    ok, lines = check_lines(check_scratch)
+    assert ok, lines
+
+
+@postgres
+def test_db_check_fails_on_disabled_collector_runs_trigger(check_scratch: ScratchDb) -> None:
+    table = check_scratch.q("collector_runs")
+    with weakened(
+        check_scratch,
+        f"ALTER TABLE {table} DISABLE TRIGGER collector_runs_no_update_delete",
+        f"ALTER TABLE {table} ENABLE ALWAYS TRIGGER collector_runs_no_update_delete",
+    ):
+        ok, lines = check_lines(check_scratch)
+        assert not ok
+        failing = [line for line in lines[:-1] if "FAIL" in line]
+        assert len(failing) == 1 and failing[0].startswith(
+            "trigger collector_runs_no_update_delete: FAIL"
         ), lines
         assert lines[-1] == "result: FAIL"
     ok, lines = check_lines(check_scratch)
@@ -258,6 +382,20 @@ def test_db_check_fails_when_rls_is_off(check_scratch: ScratchDb) -> None:
 
 
 @postgres
+def test_db_check_fails_when_collector_runs_rls_is_off(check_scratch: ScratchDb) -> None:
+    table = check_scratch.q("collector_runs")
+    with weakened(
+        check_scratch,
+        f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
+    ):
+        ok, lines = check_lines(check_scratch)
+        assert not ok
+        assert any(line.startswith("rls collector_runs: FAIL") for line in lines)
+    assert check_lines(check_scratch)[0]
+
+
+@postgres
 def test_second_alembic_upgrade_is_a_no_op_and_keeps_enable_always(
     check_scratch: ScratchDb,
 ) -> None:
@@ -280,8 +418,8 @@ def test_second_alembic_upgrade_is_a_no_op_and_keeps_enable_always(
             {"schema": check_scratch.schema},
         ).scalars()
         states = [str(state) for state in states]
-    assert version == "0002"
-    assert states == ["A"] * 8
+    assert version == "0003"
+    assert states == ["A"] * len(PG_REQUIRED_TRIGGERS) == ["A"] * 10
     assert check_lines(check_scratch)[0]
 
 
