@@ -349,10 +349,16 @@ def test_a_dead_network_exits_3_with_unavailable_rows_and_no_traceback(
     assert result.exit_code == 0, result.output  # unavailable is healthy, not failed
     assert "Traceback" not in result.output
     rows = run_rows(migrated_sqlite)
-    assert len(rows) == 7 + 6
+    assert len(rows) == 7 + 6 + 3
     # robots.txt is unreadable on every host: every subject is unavailable, no content request.
-    assert {(r.status, r.error, r.rows_written) for r in rows} == {
+    assert {(r.status, r.error, r.rows_written) for r in rows if r.source != "careers"} == {
         ("unavailable", "robots_unreadable", 0)
+    }
+    # The careers decisions never ask for robots.txt: their own codes, and no request at all.
+    assert {(r.subject, r.error) for r in rows if r.source == "careers"} == {
+        ("DMART", "no_public_feed"),
+        ("ETERNAL", "terms_prohibit"),
+        ("TITAN", "terms_unverified"),
     }
     assert stored(migrated_sqlite) == {}
 
@@ -367,7 +373,9 @@ def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_sqlite: s
     assert result.exit_code == 3, result.output
     assert "Traceback" not in result.output
     assert "apple_rss * failed rows=0 error=network_error" in result.output
-    assert {r.status for r in run_rows(migrated_sqlite)} == {"failed"}
+    rows = run_rows(migrated_sqlite)
+    assert {r.status for r in rows if r.source != "careers"} == {"failed"}
+    assert {r.status for r in rows if r.source == "careers"} == {"unavailable"}  # decisions
     assert stored(migrated_sqlite) == {}
 
 

@@ -62,4 +62,31 @@ ticker = "TITAN"
 package_id = "com.caratlane.android"
 name = "CaratLane"
 
-# Careers decisions (DATA-07, D-11) are added below. Every entry is unavailable; none is requested.
+# Careers decisions (DATA-07, D-11), checked 2026-11-27. Every entry is unavailable and no careers
+# URL is ever requested (not even robots.txt): the URLs below are documentation only. The status can
+# only be "unavailable"; collecting any of these later would be a new plan and a code change.
+[[careers]]
+ticker = "DMART"
+status = "unavailable"
+reason_code = "no_public_feed"
+note = "The careers page is a JavaScript shell and no machine-readable feed was found on 2026-11-27; robots.txt allows all."
+careers_url = "https://www.dmartindia.com/careers"
+checked_on = 2026-11-27
+
+[[careers]]
+ticker = "ETERNAL"
+status = "unavailable"
+reason_code = "terms_prohibit"
+note = "Terms of service section VII 2(d) prohibit automated access to the Services."
+careers_url = "https://www.eternal.com/careers/"
+terms_url = "https://www.eternal.com/policies/terms-of-service"
+checked_on = 2026-11-27
+
+[[careers]]
+ticker = "TITAN"
+status = "unavailable"
+reason_code = "terms_unverified"
+note = "careers.titan.in shows an open-role count and its robots.txt allows the page, but no terms were found for that site and the corporate-site terms forbid robots; marked unavailable on 2026-11-27 by user decision."
+careers_url = "https://careers.titan.in/in/en/search-results"
+terms_url = "https://www.titancompany.in/terms-%26-condtions"
+checked_on = 2026-11-27

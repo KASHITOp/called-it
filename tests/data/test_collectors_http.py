@@ -76,7 +76,9 @@ def test_the_allow_list_is_exactly_the_fetched_endpoints() -> None:
 
 
 def test_a_careers_or_terms_url_never_widens_the_allow_list() -> None:
-    text = SOURCES_PATH.read_text(encoding="utf-8") + (
+    # The real careers entries are cut off first, then a synthetic one is appended.
+    base = SOURCES_PATH.read_text(encoding="utf-8").split("\n[[careers]]")[0]
+    text = base + (
         '\n[[careers]]\nticker = "TITAN"\nstatus = "unavailable"\n'
         'reason_code = "terms_unverified"\nnote = "test"\n'
         'careers_url = "https://careers.example.com/jobs"\n'

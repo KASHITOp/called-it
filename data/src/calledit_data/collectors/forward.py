@@ -135,12 +135,13 @@ Runner = Callable[[SourceContext], list[SubjectResult]]
 
 
 def registry() -> dict[str, Runner]:
-    """Source name to runner: ``apple`` and ``play`` (DATA-06); Task 2 registers ``careers``."""
+    """Source name to runner: ``apple``, ``play`` (DATA-06) and ``careers`` (DATA-07)."""
     # Local imports: the runners import this module's result types.
     from calledit_data.collectors.apple import run_apple
+    from calledit_data.collectors.careers import run_careers
     from calledit_data.collectors.play import run_play
 
-    return {"apple": run_apple, "play": run_play}
+    return {"apple": run_apple, "play": run_play, "careers": run_careers}
 
 
 def source_names() -> tuple[str, ...]:
