@@ -1,5 +1,6 @@
-# CI for CALLED IT.: the SQLite suite, the same ledger and store on a real postgres:17 service
-# (D-29), and an early smoke test of the OpenTimestamps client import on Linux (assumption A1).
+# CI for CALLED IT.: the SQLite suite, the full suite again with a real postgres:17 service
+# behind the backend-parametrised tests (D-29, OPS-03), and an early smoke test of the
+# OpenTimestamps client import on Linux (assumption A1).
 #
 # This workflow references no repository secret and has read-only repository permissions.
 # The Postgres job talks only to its own throwaway service container; it can never reach the
@@ -42,7 +43,7 @@ jobs:
   postgres:
     name: Postgres 17 service suite
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
@@ -66,8 +67,12 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       - run: uv sync --locked
-      - name: Postgres tests (guarded scratch schemas, zero skips)
-        run: uv run pytest tests/postgres -m postgres -q -rs
+      # The FULL suite, unfiltered (OPS-03): every test runs, and each test that uses the
+      # backend-parametrised migrated_db fixture also runs its postgres variant against this
+      # job's own service container, in guarded calledit_test_<hex> schemas. CALLEDIT_REQUIRE_PG
+      # turns a missing database into an error, so a Postgres variant can never silently skip.
+      - name: Full suite on Postgres (guarded scratch schemas, zero skips)
+        run: uv run pytest -q -rs
       - name: Migrate and self-check a CI schema (FOUND-04)
         env:
           DATABASE_URL: postgresql+psycopg://postgres@localhost:5432/postgres
