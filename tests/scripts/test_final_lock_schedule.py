@@ -305,8 +305,13 @@ def test_the_ledger_group_exists_in_exactly_one_place_and_it_is_lock_yml() -> No
         if re.search(r"(?m)^\s*group:\s*ledger\s*$", p.read_text(encoding="utf-8"))
     ]
     assert holders == ["lock.yml"], holders
+    # `ledger-proofs` (watchdog.yml's upgrade job, Plan 02-11) is a different group: match the
+    # whole word, never the prefix.
     assert (
-        sum(p.read_text(encoding="utf-8").count("group: ledger") for p in WORKFLOWS.glob("*.yml"))
+        sum(
+            len(re.findall(r"group: ledger(?![\w-])", p.read_text(encoding="utf-8")))
+            for p in WORKFLOWS.glob("*.yml")
+        )
         == 1
     )
 

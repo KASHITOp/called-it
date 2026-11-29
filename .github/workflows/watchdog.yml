@@ -1,0 +1,307 @@
+# The daily watchdog (D-06, D-07, D-09, D-18, OPS-02): the heartbeat of the unattended record.
+#
+# The check job is read-only on the ledger. It verifies the public ledger with
+# scripts/verify_ledger.py, builds the proof status with scripts/proof_status.py, lists the
+# workflow states, runs `nowcast watchdog` (which also does a real Supabase query, so the free
+# project never pauses), then opens, updates or closes ONE GitHub issue through
+# scripts/watchdog_issue.py. Any alert makes the run red, which GitHub emails.
+#
+# The issue body is always the report file the CLI wrote, never interpolated text. A persisting
+# problem is one issue, commented only when its findings change, and closed by the first clean
+# run. No external pager and no extra secret (D-06).
+#
+# The lock-caller guard (D-19 guardrail 3) and the rehearsal-caller backstop run in every mode:
+# the CLI reads the checkout's real .github/workflows, the workflow-states step covers both
+# production final-lock callers and fails the job when it cannot list workflows, and live mode
+# passes the LOCKS_ENABLED value on so a rehearsal or scratch caller left on main is an alert.
+#
+# mode=rehearsal (the dispatch default) reads the calledit_rehearsal schema and the
+# rehearsal-ledger branch only; its issues carry the extra label rehearsal. mode=live reads the
+# real schema and ledger/ on main. A person confirms live with confirm_live == LIVE; a schedule
+# event is always live.
+#
+# Security: workflow inputs reach the shell only through env: variables, never through the
+# expression syntax inside run:. DATABASE_URL is set only in step-level env of the step that
+# needs it, and nothing here enables shell tracing, so it is never printed.
+name: watchdog
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "rehearsal reads only the scratch targets; live reads the real record"
+        type: choice
+        options: [rehearsal, live]
+        default: rehearsal
+      inject_failure:
+        description: "Raise a deliberate alert to prove the alert path (rehearsal)"
+        type: boolean
+        default: false
+      confirm_live:
+        description: "Type LIVE to allow mode=live"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Upgrades pending OpenTimestamps proofs and commits ONLY ledger/proofs/<n>.ots (D-09). It has
+  # its OWN concurrency group, never `ledger`: a proof upgrade sharing the lock queue could occupy
+  # a slot ahead of a pending final lock, and the final locks are what that queue must never
+  # delay. An upgrade and a lock that push at the same time are reconciled by
+  # scripts/git_push_retry.py (a proofs-only conflict resolves to the upstream copy). The job
+  # needs no database and no secret.
+  upgrade:
+    name: upgrade proofs (${{ inputs.mode || 'schedule' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: ledger-proofs
+      cancel-in-progress: false
+    env:
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'live') || 'rehearsal' }}
+      CONFIRM_LIVE: ${{ inputs.confirm_live }}
+      EVENT: ${{ github.event_name }}
+      GIT_REF: ${{ github.ref }}
+    steps:
+      - name: Guard
+        run: |
+          export LC_ALL=C
+          if [ "$MODE" != "rehearsal" ] && [ "$MODE" != "live" ]; then
+            echo "mode must be rehearsal or live"; exit 1
+          fi
+          if [ "$MODE" = "live" ]; then
+            if [ "$EVENT" != "schedule" ] && [ "$CONFIRM_LIVE" != "LIVE" ]; then
+              echo "mode=live requires confirm_live == LIVE"; exit 1
+            fi
+            if [ "$GIT_REF" != "refs/heads/main" ]; then
+              echo "mode=live runs only on refs/heads/main"; exit 1
+            fi
+          fi
+          echo "resolved: event=$EVENT mode=$MODE"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Prepare ledger directory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$MODE" = "live" ]; then
+            echo "CALLEDIT_ENV=live" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=." >> "$GITHUB_ENV"
+            echo "PUSH_REF=main" >> "$GITHUB_ENV"
+          else
+            if git ls-remote --exit-code --heads origin rehearsal-ledger >/dev/null 2>&1; then
+              git fetch origin rehearsal-ledger
+              git worktree add -B rehearsal-ledger rehearsal origin/rehearsal-ledger
+            else
+              git worktree add --orphan -b rehearsal-ledger rehearsal
+            fi
+            echo "CALLEDIT_ENV=rehearsal" >> "$GITHUB_ENV"
+            echo "CALLEDIT_LEDGER_DIR=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=rehearsal" >> "$GITHUB_ENV"
+            echo "PUSH_REF=rehearsal-ledger" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "$LOCK_LEDGER/proofs" 2>/dev/null || true
+
+      - run: uv sync --locked --group ots
+
+      - name: Upgrade proofs
+        run: |
+          shopt -s nullglob
+          failed=0
+          for proof in "$LOCK_LEDGER"/proofs/*.ots; do
+            out="$(uv run ots upgrade "$proof" 2>&1 || true)"
+            if printf '%s' "$out" | grep -q "Timestamp complete"; then
+              echo "$proof: complete"
+            elif printf '%s' "$out" | grep -q "not complete"; then
+              echo "$proof: pending"
+            else
+              echo "$proof: unexpected ots upgrade output"; failed=1
+            fi
+            find "$LOCK_LEDGER/proofs" -name '*.ots.bak' -delete 2>/dev/null || true
+          done
+          echo "UPGRADE_FAILED=$failed" >> "$GITHUB_ENV"
+
+      - name: Commit only proofs
+        run: |
+          shopt -s nullglob
+          proofs=("$LOCK_LEDGER"/proofs/*.ots)
+          if [ "${#proofs[@]}" -eq 0 ]; then
+            echo "no proofs: nothing to commit"; exit 0
+          fi
+          rels=()
+          for proof in "${proofs[@]}"; do
+            rels+=("${proof#"$COMMIT_DIR"/}")
+          done
+          git -C "$COMMIT_DIR" add -- "${rels[@]}"
+          if git -C "$COMMIT_DIR" diff --cached --quiet; then
+            echo "no proof changed: nothing to commit"; exit 0
+          fi
+          staged="$(git -C "$COMMIT_DIR" diff --cached --name-only)"
+          while IFS= read -r path; do
+            if [[ ! "$path" =~ ^ledger/proofs/[0-9]+\.ots$ ]]; then
+              echo "refusing to commit a path that is not a proof file"; exit 1
+            fi
+          done <<< "$staged"
+          git -C "$COMMIT_DIR" commit -m "ledger: upgrade proofs (watchdog run $GITHUB_RUN_ID)"
+          python3 scripts/git_push_retry.py --repo-dir "$COMMIT_DIR" --branch "$PUSH_REF"
+
+      - name: Fail the job on unexpected upgrade output
+        if: env.UPGRADE_FAILED == '1'
+        run: |
+          echo "ots upgrade printed something unexpected for at least one proof"
+          exit 1
+
+  check:
+    name: check (${{ inputs.mode || 'schedule' }})
+    needs: upgrade
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    env:
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'live') || 'rehearsal' }}
+      INJECT_FAILURE: ${{ inputs.inject_failure }}
+      CONFIRM_LIVE: ${{ inputs.confirm_live }}
+      EVENT: ${{ github.event_name }}
+      GIT_REF: ${{ github.ref }}
+      QUARTER: ${{ vars.LOCK_QUARTER || 'Q3FY27' }}
+      LOCKS_ENABLED: ${{ vars.LOCKS_ENABLED }}
+      WEEKLY_LOCKS_FROM: ${{ vars.WEEKLY_LOCKS_FROM }}
+      OWNER: ${{ github.repository_owner }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Guard
+        run: |
+          export LC_ALL=C
+          if [ "$MODE" != "rehearsal" ] && [ "$MODE" != "live" ]; then
+            echo "mode must be rehearsal or live"; exit 1
+          fi
+          if [ "$MODE" = "live" ]; then
+            if [ "$EVENT" != "schedule" ] && [ "$CONFIRM_LIVE" != "LIVE" ]; then
+              echo "mode=live requires confirm_live == LIVE"; exit 1
+            fi
+            if [ "$GIT_REF" != "refs/heads/main" ]; then
+              echo "mode=live runs only on refs/heads/main"; exit 1
+            fi
+          fi
+          if [[ ! "$QUARTER" =~ ^Q[1-4]FY[0-9]{2}$ ]]; then
+            echo "quarter must look like Q3FY27"; exit 1
+          fi
+          echo "resolved: event=$EVENT mode=$MODE inject=$INJECT_FAILURE quarter=$QUARTER"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Prepare ledger directory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$MODE" = "live" ]; then
+            echo "CALLEDIT_ENV=live" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=." >> "$GITHUB_ENV"
+            echo "PUSH_REF=main" >> "$GITHUB_ENV"
+          else
+            if git ls-remote --exit-code --heads origin rehearsal-ledger >/dev/null 2>&1; then
+              git fetch origin rehearsal-ledger
+              git worktree add -B rehearsal-ledger rehearsal origin/rehearsal-ledger
+            else
+              git worktree add --orphan -b rehearsal-ledger rehearsal
+            fi
+            echo "CALLEDIT_ENV=rehearsal" >> "$GITHUB_ENV"
+            echo "CALLEDIT_LEDGER_DIR=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=rehearsal" >> "$GITHUB_ENV"
+            echo "PUSH_REF=rehearsal-ledger" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "$LOCK_LEDGER/proofs" 2>/dev/null || true
+
+      # The explorer check imports the OpenTimestamps library, so the ots group is needed here.
+      - run: uv sync --locked --group ots
+
+      - name: Verify the public ledger
+        run: |
+          mkdir -p build
+          set +e
+          python3 scripts/verify_ledger.py "$LOCK_LEDGER/ledger.jsonl" --check-rules-files PREREGISTRATION.md config/universe.toml
+          code=$?
+          set -e
+          echo "verifier exit code: $code"
+          echo "VERIFIER_EXIT=$code" >> "$GITHUB_ENV"
+
+      # A failure here is tolerated on purpose: with no readable ledger there is no status file, and
+      # the watchdog then reports the missing input as an alert instead of reading it as healthy.
+      - name: Proof status
+        run: |
+          mkdir -p build
+          set +e
+          uv run python scripts/proof_status.py --ledger-dir "$PWD/$LOCK_LEDGER" --repo-dir "$COMMIT_DIR" --out build/proof-status.json
+          code=$?
+          set -e
+          echo "proof status exit code: $code"
+
+      # No continue-on-error and no fallback: if gh api or jq fails, the run goes red, because a
+      # production lock caller whose state could not be read must never read as healthy (D-19).
+      - name: Workflow states
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build
+          gh api --paginate "repos/${GH_REPO}/actions/workflows?per_page=100" > build/workflows-raw.json
+          jq -s '[.[].workflows[] | {key: (.path | split("/") | last), value: .state}] | from_entries | with_entries(select(.key == "collect.yml" or .key == "lock.yml" or .key == "final-lock-a.yml" or .key == "final-lock-b.yml" or .key == "watchdog.yml"))' build/workflows-raw.json > build/workflow-states.json
+          jq -e 'length > 0' build/workflow-states.json >/dev/null
+          echo "workflow states:"
+          cat build/workflow-states.json
+
+      - name: Run the watchdog
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          args=(--quarter "$QUARTER" --ledger-dir "$LOCK_LEDGER" --report build/watchdog-report.md --proof-status build/proof-status.json --workflow-states build/workflow-states.json --verifier-exit "$VERIFIER_EXIT")
+          if [ "$MODE" = "live" ]; then
+            args+=(--locks-enabled "$LOCKS_ENABLED" --weekly-from "$WEEKLY_LOCKS_FROM")
+          fi
+          if [ "$INJECT_FAILURE" = "true" ]; then
+            args+=(--inject-failure)
+          fi
+          set +e
+          uv run nowcast watchdog "${args[@]}"
+          code=$?
+          set -e
+          echo "WATCHDOG_EXIT=$code" >> "$GITHUB_ENV"
+
+      - name: Open, update or close the alert issue
+        if: always() && env.WATCHDOG_EXIT != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--report build/watchdog-report.md --exit-code "$WATCHDOG_EXIT" "--assignee=$OWNER")
+          if [ "$MODE" = "rehearsal" ]; then
+            args+=(--rehearsal)
+          fi
+          python3 scripts/watchdog_issue.py "${args[@]}"
+
+      - name: Fail the run if the watchdog raised an alert
+        if: always() && env.WATCHDOG_EXIT != '' && env.WATCHDOG_EXIT != '0'
+        run: |
+          echo "the watchdog exited $WATCHDOG_EXIT: this run is red on purpose"
+          exit "$WATCHDOG_EXIT"

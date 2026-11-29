@@ -97,3 +97,149 @@ once in the repository, in `lock.yml`'s lock job. A caller and a callee that sha
 A missed or failed lock is never caught up and never backfilled (D-04). The watchdog raises an alert
 and the next scheduled lock proceeds normally. A late manual dispatch (above) is a new lock at the
 real time it runs, never a lock dated in the past.
+
+## The daily watchdog
+
+`.github/workflows/watchdog.yml` is the heartbeat of the unattended record. It has two jobs.
+
+- `upgrade` upgrades pending OpenTimestamps proofs and commits ONLY `ledger/proofs/<n>.ots`, as
+  `github-actions[bot]`, through `scripts/git_push_retry.py`. It is the only job with write access
+  to the repository, and it needs no database and no secret.
+- `check` is read-only on the ledger. It verifies the public ledger with `scripts/verify_ledger.py`
+  (with the rules-file drift gate), builds the proof status with `scripts/proof_status.py` (the
+  explorer check of every proof and the commit time of each), lists the state of the five
+  workflows, runs `nowcast watchdog` (which also does a real query of the Supabase database, so the
+  free project never pauses), and then opens, updates or closes ONE GitHub issue.
+
+Any alert makes the run red, and GitHub emails a red run. The issue is the durable record of what
+is wrong; the red run is the nudge.
+
+### Schedule: why 04:23 UTC
+
+The watchdog runs once a day at `23 4 * * *` UTC (09:53 IST). That is two hours after the 02:00 UTC
+collection, so the newest collector rows exist, and an hour and a half before the Tuesday 06:00 UTC
+weekly lock, so the check never races that lock (a missed Tuesday lock is therefore seen on
+Wednesday morning, not on Tuesday). It avoids the busy :00 and :30 marks.
+`tests/scripts/test_watchdog_schedule_coupling.py` pins its timing against the real final-lock
+schedule on every test run.
+
+The daily schedule is switched on only after rehearsal dispatches proved the alert path (an
+injected failure, a repeat, a clean run) and the upgrade job on the scratch ledger. Until the
+`schedule:` block is in the file, the workflow runs only when dispatched.
+
+### Detection latency
+
+- A missed Tuesday weekly lock is seen at 04:23 UTC on Wednesday, about 22 hours after it was due.
+- A missed trigger A is seen at 04:23 UTC the next day, about 10h36m after A was due and about
+  7h54m before that company's trigger B. A person who reads the alert has time to dispatch B early
+  or to fix the cause.
+- Any one valid final lock satisfies the watchdog, so if A ran and B did not, nothing is alerted:
+  A is then the official call. If BOTH fail, the run after B flags `final_missing_overdue` (for
+  DMART that run is about 38 hours before the earliest plausible reveal). The 48-hour margin is
+  gone by then, but a manual lock is still valid until the reveal (see the manual fallback above).
+  This is why there are two triggers, and why the first alert must not wait for the second.
+- A problem that begins just after 04:23 UTC waits almost a day. The watchdog is a daily check, not
+  an on-call pager, and nothing here pretends otherwise.
+
+### The alert codes
+
+Every line the watchdog prints is `ALERT <code> <subject>: <message>`. Subjects contain only
+letters, digits and `._- *`, so a public issue never carries a link, a path or a secret. What each
+code means and what to do:
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `injected_failure` | A rehearsal asked for a deliberate failure | Nothing: dispatch a normal run and the issue closes |
+| `input_unreadable` | A file the workflow handed to the watchdog (sources, proof status, workflow states) is missing or malformed | Read the log of that step and fix the cause |
+| `ledger_unreadable` | The public ledger cannot be loaded, its hash chain does not verify, or it holds no record | Run `python3 scripts/verify_ledger.py ledger/ledger.jsonl` locally; never edit the ledger |
+| `ledger_verifier_failed` | `scripts/verify_ledger.py` exited non-zero on the public ledger | Same; the run log has the verifier's own message |
+| `verifier_not_run` | The verifier result did not reach the watchdog | Read the "Verify the public ledger" step |
+| `db_unreachable` | The live database query failed (only the exception class is shown) | Check the Supabase project (paused or unreachable) and the `DATABASE_URL` secret |
+| `db_behind_git` | The database head is older than the git ledger head | A person must compare both; never append by hand |
+| `git_behind_db` | The database head is ahead of the git ledger for more than 3 hours: a witness push failed | Re-run `nowcast ledger export`, verify, and commit as the owner |
+| `head_hash_mismatch` | The database and the git ledger disagree on the hash of the same seq | Stop and investigate; this is the most serious ledger alert |
+| `weekly_missing` | No weekly lock record for a company on an expected Tuesday | A missed lock is never caught up (D-04); read the lock run and fix the cause before next Tuesday |
+| `weekly_gap` | The weekly lock ran but wrote a gap record, not a prediction | Read the gap reason in the ledger and fix the source |
+| `final_missing` | No final lock yet, inside 66 hours of the earliest plausible reveal and before the 48-hour deadline | Dispatch the final lock by hand (manual fallback above) unless trigger B is still ahead |
+| `final_missing_overdue` | No final lock and the 48-hour deadline has passed | Dispatch it now; it is valid until the reveal, and note it in the issue |
+| `locks_switch_off` | `LOCKS_ENABLED` is not true while locks were due | Set the variable, or accept that the due locks were missed |
+| `weekly_from_unset` | The switch is on but `WEEKLY_LOCKS_FROM` is not set, so weekly locks are not checked | Set the variable |
+| `collector_missing` | A collector subject has no run row at all | Dispatch `collect.yml` in live mode with `confirm_live=LIVE` and read its log |
+| `collector_stale` | The newest run of a subject is older than 36 hours | Same; a lost day of forward data cannot be recovered |
+| `collector_failed` | The newest run of a subject failed (the error code is shown) | Read the collect run; the source may have changed or blocked |
+| `proof_missing` | The head record has no timestamp proof 24 hours after it was locked | Run the manual stamp (below) |
+| `proof_pending_overdue` | A proof has been pending more than 48 hours since its commit | Check the calendars; the upgrade job retries daily |
+| `proof_commit_unknown` | A pending proof has no known commit time | Check that the proof is tracked in the repository |
+| `proof_check_failed` | The two-explorer check of a completed proof failed | Treat as serious: compare the proof with the ledger line by hand |
+| `workflow_not_active` | `collect.yml`, `lock.yml` or `watchdog.yml` is not active (disabled by GitHub after inactivity, or by hand) | `gh workflow enable <file>` |
+| `lock_caller_missing` | A production final-lock caller (`final-lock-a.yml` or `final-lock-b.yml`) is missing from the checkout (D-19 guardrail 3) | Restore the file through a commit by the owner |
+| `lock_caller_disabled` | A production final-lock caller is not active, or is not listed by GitHub | `gh workflow enable final-lock-a.yml` (or `final-lock-b.yml`) |
+| `lock_caller_not_live` | A production final-lock caller no longer carries the literal `mode: live` for its `lock.yml` call (D-19 guardrail 3) | Restore the literal `mode: live` line through a commit by the owner. A production caller is never switched to rehearsal; a rehearsal uses a separate temporary caller |
+| `rehearsal_caller_present` | A rehearsal or scratch caller of `lock.yml` exists on main while `LOCKS_ENABLED` is true (D-19 deletion backstop) | Remove that file with `git rm` in a commit by the owner. The rule is silent while the switch is off, so the rehearsal itself never trips it; Plan 02-14's go-live pre-flight proves the temporary callers are gone before the switch is set |
+
+Notes (printed as `NOTE`, never failing the run): `not_evaluated` (a check could not run, with the
+reason), `proof_pending` (a proof younger than 48 hours) and `proof_not_checked`.
+
+Guard coverage: the lock-caller guard and the rehearsal-caller rule run in every mode and whatever
+the switch says. The workflow-states step has no fallback, so if the workflow list cannot be read
+the run goes red instead of treating a production caller as healthy, and
+`tests/scripts/test_watchdog_lock_callers.py` pins all of this on the real files. A test also
+checks that this table names every code the watchdog can emit.
+
+### The issue lifecycle
+
+- At most one open issue per kind. Live runs use the label `watchdog`; rehearsal runs use
+  `watchdog` and `rehearsal`, and a run never sees the other kind, so a rehearsal can never update
+  or close a live alert.
+- The first red run creates the issue (title `watchdog: N alert(s)`), assigned to the repository
+  owner. Its body is the report file the CLI wrote, never interpolated text, plus a hidden
+  fingerprint marker.
+- The fingerprint is a hash of the alert codes and subjects only. A persisting problem keeps its
+  fingerprint, so it adds nothing; a new or resolved alert changes it and adds exactly one comment.
+- The first clean run closes the issue with a short fixed comment.
+- If the run goes red before the watchdog itself ran (for example the dependency sync fails), there
+  is no report and so no issue: the red run and its email are the signal.
+
+### The notification path
+
+GitHub emails the user who last modified the cron lines for a failed scheduled run, and the issue
+assignee for issue activity. The cron lines must therefore be committed by the owner account, and
+the owner should keep Actions failure notifications on (Settings, Notifications, Actions). The
+go-live checklist in Plan 02-14 confirms the emails arrive. No external pager and no extra secret
+is used (D-06).
+
+### Fixing a head without a proof
+
+```
+gh workflow run lock.yml -f action=stamp -f mode=live -f confirm_live=LIVE
+```
+
+The stamp step never overwrites an existing proof for a seq. The upgrade job then completes it on a
+later day.
+
+### Rehearsing the alert path (inject_failure)
+
+On the scratch chain (the `rehearsal-ledger` branch and the `calledit_rehearsal` schema):
+
+```
+gh workflow run watchdog.yml --ref main -f mode=rehearsal                         # expect green
+gh workflow run watchdog.yml --ref main -f mode=rehearsal -f inject_failure=true  # red, one issue
+gh workflow run watchdog.yml --ref main -f mode=rehearsal -f inject_failure=true  # still one issue
+gh workflow run watchdog.yml --ref main -f mode=rehearsal                         # green, issue closed
+gh issue list --label rehearsal --state all
+```
+
+Rehearsal runs do not pass the switch or the first weekly date, so calendar expectations never
+apply to scratch data; they still read the real production caller files and workflow states. A
+rehearsal run made after 28 December also sees the final-lock expectations against the scratch
+ledger.
+
+### Two groups, so an upgrade never delays a lock
+
+The proof upgrade has its own concurrency group, `ledger-proofs`; locks use `ledger`; the collector
+uses `collect`; no group cancels a run in progress. A proof upgrade that shared the lock queue could
+occupy a slot ahead of a pending final lock, which is the one thing that queue must never do.
+`tests/scripts/test_concurrency_groups.py` pins the whole inventory. An upgrade commit and a lock
+commit that push at the same moment are reconciled by `scripts/git_push_retry.py`: it rebases onto
+the upstream branch and, when the only conflict is an `.ots` proof, keeps the upstream copy; any
+other conflict, above all in `ledger.jsonl`, aborts and fails loudly.
