@@ -211,7 +211,10 @@ def _persist(
         # The store refused a row (for example an ingest lag beyond the bound). Nothing was
         # written (one transaction); record the refusal plainly and write no observation.
         refused = [
-            SubjectResult(s.run_source, s.subject, "failed", "store_rejected") for s in subjects
+            SubjectResult(s.run_source, s.subject, "failed", "store_rejected")
+            if s.status == "ok"
+            else SubjectResult(s.run_source, s.subject, s.status, s.error)
+            for s in subjects
         ]
         return _write(engine, refused, started, ingested_at, clock, github_run_id, code_git_sha)
 

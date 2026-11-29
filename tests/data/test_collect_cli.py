@@ -8,8 +8,10 @@ reads the wall clock (time_machine freezes it).
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import httpx
 import pytest
@@ -166,3 +168,133 @@ def test_runs_on_an_empty_log_says_so(migrated_sqlite: sa.Engine) -> None:
     result = invoke(["runs"])
     assert result.exit_code == 0
     assert "(no runs recorded)" in result.output
+
+
+# --- hardening: no secret in any message, live guard, a dead network ----------------------------
+
+SECRET_URL = "postgresql+psycopg://svc_user:s3cr3t-pw@example.invalid:5432/postgres"
+
+
+def _assert_no_secret(output: str, *fragments: str) -> None:
+    for fragment in ("s3cr3t-pw", "svc_user", "example.invalid", "https://", "http://", *fragments):
+        assert fragment not in output, fragment
+
+
+def test_a_live_environment_outside_actions_is_refused_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", SECRET_URL)
+    monkeypatch.setenv("CALLEDIT_ENV", "live")
+    with respx.mock(assert_all_called=False) as router:
+        route = router.route().mock(return_value=httpx.Response(200))
+        result = collect()
+    assert result.exit_code == 1
+    assert "collect: refused: live writes run only inside" in result.output
+    assert route.call_count == 0  # not a single request, so nothing could have been written
+    _assert_no_secret(result.output)
+
+
+def test_a_live_environment_on_a_branch_other_than_main_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", SECRET_URL)
+    monkeypatch.setenv("CALLEDIT_ENV", "live")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/feature")
+    result = collect()
+    assert result.exit_code == 1
+    assert "refs/heads/main" in result.output
+    _assert_no_secret(result.output)
+
+
+def test_an_unmigrated_database_prints_only_the_exception_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = tmp_path / "unmigrated-secret-name.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("CALLEDIT_ENV", "test")
+    with respx.mock() as router:
+        mock_apple(router)
+        result = collect(["--source", "apple"])
+    assert result.exit_code == 5
+    assert "collect: database failure (OperationalError)" in result.output
+    _assert_no_secret(result.output, "unmigrated-secret-name", str(tmp_path))
+
+
+def test_an_unreachable_database_prints_only_the_exception_class(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    directory = tmp_path / "a-directory-not-a-database"
+    directory.mkdir()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{directory.as_posix()}")
+    monkeypatch.setenv("CALLEDIT_ENV", "test")
+    with respx.mock() as router:
+        mock_apple(router)
+        result = collect(["--source", "apple"])
+    assert result.exit_code == 5
+    assert "collect: database failure (OperationalError)" in result.output
+    _assert_no_secret(result.output, "a-directory-not-a-database", str(tmp_path))
+
+
+def test_runs_on_an_unmigrated_database_prints_only_fixed_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = tmp_path / "bare-secret-name.db"
+    sqlite3.connect(database).close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database.as_posix()}")
+    monkeypatch.setenv("CALLEDIT_ENV", "test")
+    result = invoke(["runs"])
+    assert result.exit_code == 1
+    assert "runs: no run log (run: uv run alembic upgrade head)" in result.output
+    _assert_no_secret(result.output, "bare-secret-name", str(tmp_path))
+
+
+def test_a_dead_network_exits_3_with_unavailable_rows_and_no_traceback(
+    migrated_sqlite: sa.Engine,
+) -> None:
+    with respx.mock(assert_all_called=False) as router:
+        router.route().mock(side_effect=httpx.ConnectError("no route to host"))
+        result = collect()
+    assert result.exit_code == 0, result.output  # unavailable is healthy, not failed
+    assert "Traceback" not in result.output
+    rows = run_rows(migrated_sqlite)
+    assert len(rows) == 7
+    # robots.txt is unreadable on both hosts: every subject is unavailable, no content request.
+    assert {(r.status, r.error, r.rows_written) for r in rows} == {
+        ("unavailable", "robots_unreadable", 0)
+    }
+    assert stored(migrated_sqlite) == {}
+
+
+def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_sqlite: sa.Engine) -> None:
+    with respx.mock() as router:
+        routes = mock_apple(router)
+        routes.chart.mock(side_effect=httpx.ConnectError("down"))
+        routes.lookup.mock(side_effect=httpx.ConnectError("down"))
+        result = collect()
+    assert result.exit_code == 3, result.output
+    assert "Traceback" not in result.output
+    assert "apple_rss * failed rows=0 error=network_error" in result.output
+    assert {r.status for r in run_rows(migrated_sqlite)} == {"failed"}
+    assert stored(migrated_sqlite) == {}
+
+
+def test_a_config_naming_a_company_that_is_not_enabled_is_refused(
+    migrated_sqlite: sa.Engine, tmp_path: Path
+) -> None:
+    text = SOURCES.read_text(encoding="utf-8") + (
+        '\n[play]\ndetails_url = "https://play.google.com/store/apps/details"\nhl = "en"\n'
+        'gl = "in"\nmax_response_bytes = 8000000\nrequest_gap_seconds = 3\n'
+        '\n[[play_apps]]\nticker = "NOSUCH"\npackage_id = "com.example.app"\nname = "Example"\n'
+    )
+    path = tmp_path / "sources.toml"
+    path.write_text(text, encoding="utf-8")
+    result = invoke(["collect", "--forward", "--sources", str(path)])
+    assert result.exit_code == 2
+    assert "not enabled" in result.output
+
+
+def test_there_is_no_option_to_override_the_clock_the_hosts_or_the_user_agent() -> None:
+    helped = invoke(["collect", "--help"]).output
+    for word in ("--clock", "--now", "--host", "--allow", "--user-agent", "--wait", "--retries"):
+        assert word not in helped
