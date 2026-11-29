@@ -26,7 +26,7 @@ from calledit_data.collectors.forward import ForwardPlan, RunResult, run_forward
 from calledit_data.collectors.sources import SourcesError, load_sources
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
-from calledit_data.db.schema import collector_runs
+from calledit_data.db.schema import collector_runs, predictions
 from calledit_data.db.scratch import ScratchGuardError, drop_scratch_schema
 from calledit_data.db.settings import (
     LiveContextError,
@@ -62,6 +62,7 @@ from nowcaster.lock import LockKind, run_lock
 from nowcaster.official import LEDGER_FILE, OfficialCall, OfficialError, derive, load_ledger
 from nowcaster.rules import RulesError, append_rules_record
 from nowcaster.universe import Break, Company, Universe, UniverseError, load_universe
+from nowcaster.watchdog import HeadInfo, WatchdogInput, evaluate, render_report
 
 app = typer.Typer(
     name="nowcast",
@@ -657,6 +658,95 @@ def runs(
         )
     if not rows:
         typer.echo("(no runs recorded)")
+
+
+def _watchdog_database(settings: Settings) -> tuple[str | None, HeadInfo | None]:
+    """A real read of the live database head (D-07): ``(error class name, head)``.
+
+    Any failure is the exception class name only, never the URL, a host or a path, and there is
+    never a fallback to another database (Phase 1 D-17). A missing SQLite file is not created.
+    """
+    if settings.backend == "sqlite":
+        database = make_url(settings.database_url.get_secret_value()).database or ""
+        if database in ("", ":memory:") or not Path(database).is_file():
+            return "FileNotFoundError", None
+    engine = None
+    try:
+        engine = make_engine(settings)
+        with engine.connect() as conn:
+            row = conn.execute(
+                sa.select(predictions.c.seq, predictions.c.hash, predictions.c.created_at)
+                .order_by(predictions.c.seq.desc())
+                .limit(1)
+            ).first()
+    except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
+        return type(exc).__name__, None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if row is None:
+        return None, None
+    return None, HeadInfo(seq=row.seq, hash=row.hash, at=row.created_at)
+
+
+@app.command("watchdog")
+def watchdog(
+    quarter: Annotated[str, typer.Option("--quarter", help="Fiscal quarter, e.g. Q3FY27.")],
+    ledger_dir: Annotated[
+        Path, typer.Option("--ledger-dir", help="Directory holding the public ledger.jsonl.")
+    ] = Path("ledger"),
+    report: Annotated[
+        Path, typer.Option("--report", help="Where to write the report (markdown).")
+    ] = Path("build/watchdog-report.md"),
+    inject_failure: Annotated[
+        bool, typer.Option("--inject-failure", help="Raise a deliberate alert (rehearsal, D-08).")
+    ] = False,
+) -> None:
+    """Check that the record is running itself; print every problem as an ALERT line.
+
+    Exits 0 only when there is no alert and 1 otherwise. Performs a real database query on
+    every run (it also keeps the free project awake); an unreachable database is an alert and
+    never a fallback to a local one.
+    """
+    try:
+        fq = FiscalQuarter.parse(quarter)
+    except ValueError as exc:
+        typer.echo(f"watchdog: refused: {exc}", err=True)
+        raise typer.Exit(2) from None
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "watchdog")
+    now = now_utc()
+    try:
+        records = load_ledger(ledger_dir / LEDGER_FILE)
+    except OfficialError:
+        records = None
+    reveals = {
+        c.ticker: earliest_plausible_reveal(fq, c.reveal_offset_days) for c in loaded.enabled()
+    }
+    db_error, db_head = _watchdog_database(settings)
+    evaluation = evaluate(
+        WatchdogInput(
+            now=now,
+            quarter=fq.label,
+            reveals=reveals,
+            ledger=records,
+            db_error=db_error,
+            db_head=db_head,
+            inject_failure=inject_failure,
+        )
+    )
+    for finding in evaluation.alerts:
+        typer.echo(f"ALERT {finding.code} {finding.subject}: {finding.message}")
+    for finding in evaluation.notes:
+        typer.echo(f"NOTE {finding.code} {finding.subject}: {finding.message}")
+    typer.echo(
+        f"watchdog: {len(evaluation.alerts)} alert(s), {len(evaluation.notes)} note(s), "
+        f"fingerprint {evaluation.fingerprint}"
+    )
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(render_report(evaluation), encoding="utf-8", newline="\n")
+    if not evaluation.ok:
+        raise typer.Exit(1)
 
 
 @seed_app.command("load")
