@@ -98,6 +98,36 @@ reveal_events = sa.Table(
 
 STORE_TABLES = ("series", "observations", "reveal_events")
 
+# --- Collector run log (DATA-04, D-12, D-13; migration 0003). Insert-only like the store: one
+# row per collector run. ``error`` is a fixed lower-case code, never free text; the writer
+# (calledit_data.store.runs) enforces that, the DB triggers make the log tamper-proof.
+
+collector_runs = sa.Table(
+    "collector_runs",
+    metadata,
+    sa.Column("run_id", sa.Integer, primary_key=True),
+    sa.Column("source", sa.Text, nullable=False),
+    sa.Column("subject", sa.Text, nullable=False),
+    sa.Column("status", sa.Text, nullable=False),
+    sa.Column("rows_written", sa.Integer, nullable=False),
+    sa.Column("error", sa.Text, nullable=True),
+    sa.Column("started_at", UTCDateTime(), nullable=False),
+    sa.Column("finished_at", UTCDateTime(), nullable=False),
+    sa.Column("period_date", sa.Date, nullable=False),
+    sa.Column("github_run_id", sa.Text, nullable=True),
+    sa.Column("code_git_sha", sa.Text, nullable=True),
+    sa.Index("ix_collector_runs_source_subject_finished", "source", "subject", "finished_at"),
+    schema=None,
+)
+
+COLLECTOR_TABLES = ("collector_runs",)
+
+COLLECTOR_SQLITE_TRIGGERS = (
+    "collector_runs_no_update",
+    "collector_runs_no_delete",
+    "collector_runs_no_replace",
+)
+
 STORE_SQLITE_TRIGGERS = (
     "series_no_update",
     "series_no_delete",
@@ -111,8 +141,8 @@ STORE_SQLITE_TRIGGERS = (
 )
 
 # Postgres: every ledger/store table carries a row trigger (UPDATE OR DELETE) and a statement
-# trigger (TRUNCATE), both ENABLE ALWAYS (0001, 0002). ``nowcast db check`` asserts them.
-PG_PROTECTED_TABLES = ("predictions", *STORE_TABLES)
+# trigger (TRUNCATE), both ENABLE ALWAYS (0001, 0002, 0003). ``nowcast db check`` asserts them.
+PG_PROTECTED_TABLES = ("predictions", *STORE_TABLES, *COLLECTOR_TABLES)
 PG_REQUIRED_TRIGGERS = tuple(
     f"{table}_{suffix}"
     for table in PG_PROTECTED_TABLES

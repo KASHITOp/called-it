@@ -38,25 +38,26 @@ def _version(engine: sa.Engine) -> str:
 
 def test_triggers_exist_after_upgrade(migrated_sqlite: sa.Engine) -> None:
     assert set(PREDICTIONS_SQLITE_TRIGGERS) <= _triggers(migrated_sqlite)
-    assert _version(migrated_sqlite) == "0002"
+    assert _version(migrated_sqlite) == "0003"
 
 
 def test_second_upgrade_is_a_no_op(migrated_sqlite: sa.Engine) -> None:
     command.upgrade(alembic_config(), "head")
     assert set(PREDICTIONS_SQLITE_TRIGGERS) <= _triggers(migrated_sqlite)
-    assert _version(migrated_sqlite) == "0002"
+    assert _version(migrated_sqlite) == "0003"
 
 
 def test_downgrade_is_refused_and_keeps_the_ledger(migrated_sqlite: sa.Engine) -> None:
     with pytest.raises(RuntimeError, match="append-only"):
         command.downgrade(alembic_config(), "base")
     assert set(PREDICTIONS_SQLITE_TRIGGERS) <= _triggers(migrated_sqlite)
-    assert _version(migrated_sqlite) == "0002"
+    assert _version(migrated_sqlite) == "0003"
 
 
 def test_no_migration_uses_batch_mode() -> None:
     files = [p for p in MIGRATIONS_DIR.rglob("*") if p.suffix in {".py", ".mako"}]
     assert any(p.name == "0001_ledger.py" for p in files)
+    assert any(p.name == "0003_collector_runs.py" for p in files)
     offenders = [
         f"{p.relative_to(REPO_ROOT).as_posix()}: {pattern.pattern}"
         for p in files
