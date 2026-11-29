@@ -1,6 +1,6 @@
 # CI for CALLED IT.: the SQLite suite, the full suite again with a real postgres:17 service
-# behind the backend-parametrised tests (D-29, OPS-03), and an early smoke test of the
-# OpenTimestamps client import on Linux (assumption A1).
+# behind the backend-parametrised tests (D-29, OPS-03), the standalone ledger verifier (D-18), and
+# an early smoke test of the OpenTimestamps client import on Linux (assumption A1).
 #
 # This workflow references no repository secret and has read-only repository permissions.
 # The Postgres job talks only to its own throwaway service container; it can never reach the
@@ -82,6 +82,22 @@ jobs:
           uv run alembic upgrade head
           uv run alembic upgrade head
           uv run nowcast db check
+
+  ledger-verify:
+    name: Standalone ledger verifier (stdlib only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # D-18: verification on every push. Deliberately no uv and no install: the verifier needs
+      # nothing but Python 3 (the runner's own), so a bug in the code that writes the ledger
+      # cannot also be in the code that checks it. --check-rules-files is the drift gate.
+      - name: Verify the ledger and the rules files
+        run: >-
+          python3 scripts/verify_ledger.py ledger/ledger.jsonl
+          --check-rules-files PREREGISTRATION.md config/universe.toml
 
   ots-smoke:
     name: OpenTimestamps client import (Linux)
