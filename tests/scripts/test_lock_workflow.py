@@ -110,7 +110,8 @@ def test_the_ledger_concurrency_group_is_declared_once_at_job_level() -> None:
         if workflow.name == "lock.yml":
             continue
         text = workflow.read_text(encoding="utf-8")
-        assert "group: ledger" not in text, workflow.name
+        # `ledger-proofs` (watchdog.yml, Plan 02-11) is a different group: whole word only.
+        assert not re.search(r"group: ledger(?![\w-])", text), workflow.name
 
 
 def test_job_level_if_gates_schedule_on_the_switch_or_an_explicit_rehearsal() -> None:

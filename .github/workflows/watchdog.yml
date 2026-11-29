@@ -50,8 +50,125 @@ defaults:
     shell: bash
 
 jobs:
+  # Upgrades pending OpenTimestamps proofs and commits ONLY ledger/proofs/<n>.ots (D-09). It has
+  # its OWN concurrency group, never `ledger`: a proof upgrade sharing the lock queue could occupy
+  # a slot ahead of a pending final lock, and the final locks are what that queue must never
+  # delay. An upgrade and a lock that push at the same time are reconciled by
+  # scripts/git_push_retry.py (a proofs-only conflict resolves to the upstream copy). The job
+  # needs no database and no secret.
+  upgrade:
+    name: upgrade proofs (${{ inputs.mode || 'schedule' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: ledger-proofs
+      cancel-in-progress: false
+    env:
+      MODE: ${{ inputs.mode || (github.event_name == 'schedule' && 'live') || 'rehearsal' }}
+      CONFIRM_LIVE: ${{ inputs.confirm_live }}
+      EVENT: ${{ github.event_name }}
+      GIT_REF: ${{ github.ref }}
+    steps:
+      - name: Guard
+        run: |
+          export LC_ALL=C
+          if [ "$MODE" != "rehearsal" ] && [ "$MODE" != "live" ]; then
+            echo "mode must be rehearsal or live"; exit 1
+          fi
+          if [ "$MODE" = "live" ]; then
+            if [ "$EVENT" != "schedule" ] && [ "$CONFIRM_LIVE" != "LIVE" ]; then
+              echo "mode=live requires confirm_live == LIVE"; exit 1
+            fi
+            if [ "$GIT_REF" != "refs/heads/main" ]; then
+              echo "mode=live runs only on refs/heads/main"; exit 1
+            fi
+          fi
+          echo "resolved: event=$EVENT mode=$MODE"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+
+      - name: Prepare ledger directory
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$MODE" = "live" ]; then
+            echo "CALLEDIT_ENV=live" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=." >> "$GITHUB_ENV"
+            echo "PUSH_REF=main" >> "$GITHUB_ENV"
+          else
+            if git ls-remote --exit-code --heads origin rehearsal-ledger >/dev/null 2>&1; then
+              git fetch origin rehearsal-ledger
+              git worktree add -B rehearsal-ledger rehearsal origin/rehearsal-ledger
+            else
+              git worktree add --orphan -b rehearsal-ledger rehearsal
+            fi
+            echo "CALLEDIT_ENV=rehearsal" >> "$GITHUB_ENV"
+            echo "CALLEDIT_LEDGER_DIR=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "LOCK_LEDGER=rehearsal/ledger" >> "$GITHUB_ENV"
+            echo "COMMIT_DIR=rehearsal" >> "$GITHUB_ENV"
+            echo "PUSH_REF=rehearsal-ledger" >> "$GITHUB_ENV"
+          fi
+          mkdir -p "$LOCK_LEDGER/proofs" 2>/dev/null || true
+
+      - run: uv sync --locked --group ots
+
+      - name: Upgrade proofs
+        run: |
+          shopt -s nullglob
+          failed=0
+          for proof in "$LOCK_LEDGER"/proofs/*.ots; do
+            out="$(uv run ots upgrade "$proof" 2>&1 || true)"
+            if printf '%s' "$out" | grep -q "Timestamp complete"; then
+              echo "$proof: complete"
+            elif printf '%s' "$out" | grep -q "not complete"; then
+              echo "$proof: pending"
+            else
+              echo "$proof: unexpected ots upgrade output"; failed=1
+            fi
+            find "$LOCK_LEDGER/proofs" -name '*.ots.bak' -delete 2>/dev/null || true
+          done
+          echo "UPGRADE_FAILED=$failed" >> "$GITHUB_ENV"
+
+      - name: Commit only proofs
+        run: |
+          shopt -s nullglob
+          proofs=("$LOCK_LEDGER"/proofs/*.ots)
+          if [ "${#proofs[@]}" -eq 0 ]; then
+            echo "no proofs: nothing to commit"; exit 0
+          fi
+          rels=()
+          for proof in "${proofs[@]}"; do
+            rels+=("${proof#"$COMMIT_DIR"/}")
+          done
+          git -C "$COMMIT_DIR" add -- "${rels[@]}"
+          if git -C "$COMMIT_DIR" diff --cached --quiet; then
+            echo "no proof changed: nothing to commit"; exit 0
+          fi
+          staged="$(git -C "$COMMIT_DIR" diff --cached --name-only)"
+          while IFS= read -r path; do
+            if [[ ! "$path" =~ ^ledger/proofs/[0-9]+\.ots$ ]]; then
+              echo "refusing to commit a path that is not a proof file"; exit 1
+            fi
+          done <<< "$staged"
+          git -C "$COMMIT_DIR" commit -m "ledger: upgrade proofs (watchdog run $GITHUB_RUN_ID)"
+          python3 scripts/git_push_retry.py --repo-dir "$COMMIT_DIR" --branch "$PUSH_REF"
+
+      - name: Fail the job on unexpected upgrade output
+        if: env.UPGRADE_FAILED == '1'
+        run: |
+          echo "ots upgrade printed something unexpected for at least one proof"
+          exit 1
+
   check:
     name: check (${{ inputs.mode || 'schedule' }})
+    needs: upgrade
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
