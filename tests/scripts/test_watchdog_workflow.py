@@ -7,8 +7,9 @@ to file the alert issue). The tests pin the shape, and run the proofs-only commi
 against throw-away git repositories, so the "only proofs" rule is proven by behaviour and not
 only by reading the text.
 
-The ``schedule`` trigger and its single-cron assertion are added only after rehearsal dispatches
-proved the alert path (Plan 02-11 prohibition on enabling it early).
+The ``schedule`` trigger is added only after rehearsal dispatches proved the alert path (Plan
+02-11 prohibition on enabling it early). Until the block is present the cron test skips with that
+reason; once it is, exactly one cron equal to the coupling test's ``WATCHDOG_CRON`` is required.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import pytest
 
 from tests.scripts.gha_expr import as_string, evaluate, job_env_expressions
 from tests.scripts.test_lock_workflow import _working_bash
+from tests.scripts.test_watchdog_schedule_coupling import WATCHDOG_CRON
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = REPO_ROOT / ".github" / "workflows"
@@ -97,7 +99,9 @@ def _all_run_text(text: str) -> list[str]:
 
 
 def test_the_dispatch_inputs_are_mode_inject_failure_and_confirm_live() -> None:
-    assert re.search(r"(?m)^on:\n  workflow_dispatch:\n    inputs:\n", CODE)
+    assert re.search(
+        r"(?m)^on:\n(?:  schedule:\n    - cron: .*\n)?  workflow_dispatch:\n    inputs:\n", CODE
+    )
     inputs = re.findall(r"(?m)^      ([a-z_]+):$", CODE.split("\npermissions:", 1)[0])
     assert inputs == ["mode", "inject_failure", "confirm_live"]
     assert "options: [rehearsal, live]\n        default: rehearsal" in CODE
@@ -473,3 +477,26 @@ def test_the_commit_step_with_no_proof_files_is_a_clean_no_op(tmp_path: Path) ->
     result = _run_commit_step(work, env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert not (tmp_path / "push.log").exists()
+
+
+# --- the schedule (added only after the rehearsal evidence) and the runbook -----------------------
+
+
+def test_the_only_schedule_is_one_daily_cron_equal_to_the_coupling_constant() -> None:
+    crons = re.findall(r"(?m)^\s*-?\s*cron:\s*(.*)$", CODE)
+    if not crons:
+        assert "schedule:" not in CODE
+        pytest.skip("the schedule is added only after the rehearsal evidence exists (Plan 02-11)")
+    assert crons == [f'"{WATCHDOG_CRON}"'], crons
+    assert re.search(rf'(?m)^  schedule:\n    - cron: "{re.escape(WATCHDOG_CRON)}"$', CODE)
+
+
+def test_the_operations_runbook_names_every_code_the_watchdog_can_emit() -> None:
+    source = (REPO_ROOT / "nowcaster" / "src" / "nowcaster" / "watchdog.py").read_text(
+        encoding="utf-8"
+    )
+    codes = set(re.findall(r'Finding\(\s*"([a-z_]+)"', source))
+    assert {"lock_caller_not_live", "rehearsal_caller_present", "not_evaluated"} <= codes
+    runbook = (REPO_ROOT / "docs" / "OPERATIONS.md").read_text(encoding="utf-8")
+    missing = sorted(code for code in codes if f"`{code}`" not in runbook)
+    assert missing == [], missing
