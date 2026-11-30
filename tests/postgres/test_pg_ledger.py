@@ -210,7 +210,16 @@ def test_triggers_are_enable_always(seeded: ScratchDb) -> None:
             {"schema": seeded.schema},
         ).all()
     by_name = {row[1]: str(row[2]) for row in rows}
-    assert len(by_name) == 8
+    expected = {
+        f"{table}_{suffix}"
+        for table in ("predictions", "series", "observations", "reveal_events", "collector_runs")
+        for suffix in ("no_update_delete", "no_truncate")
+    }
+    assert len(expected) == 10  # the list above is the contract; guard against a typo in it
+    assert set(by_name) == expected, (
+        f"missing triggers: {sorted(expected - set(by_name))}; "
+        f"unexpected triggers: {sorted(set(by_name) - expected)}"
+    )
     assert set(by_name.values()) == {"A"}
 
 
