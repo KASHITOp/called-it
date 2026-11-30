@@ -1,17 +1,17 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 01
-current_phase_name: First Baseline-Only Lock
-status: phase_complete
+current_phase: 02
+current_phase_name: The Record Runs Itself
+status: executing
 stopped_at: Phase 2 context gathered
-last_updated: "2026-11-26T16:03:45.999Z"
-last_activity: 2026-11-26
-last_activity_desc: Phase 01 complete; Q3 FY27 baseline-only lock witnessed on Bitcoin
-state_head: b4ab86ca1b12b5500dd78d7693b27e046d7a606a
+last_updated: "2026-11-28T23:46:57.175Z"
+last_activity: 2026-11-29
+last_activity_desc: Phase 02 execution started
+state_head: 21de27f2968d8a507e7362e8b2537b0092a0399b
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 13
+  total_plans: 27
   completed_plans: 13
   percent: 17
 ---
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** Provably honest predictions: every call uses only data public at the time, is locked with a verifiable hash before the reveal, is never edited, and is graded in public against a naive baseline, even when the baseline wins.
-**Current focus:** Phase 02 — The Record Runs Itself (Phase 01 complete)
+**Current focus:** Phase 02 — The Record Runs Itself
 
 ## Current Position
 
-Phase: 01 (First Baseline-Only Lock) — COMPLETE
-Plan: 13 of 13
-Status: Phase 01 complete; Phase 02 not started
-Last activity: 2026-11-26 — Q3 FY27 locked at seq 1-3 (head hash 5ce23711...ef7ed2); proofs 0 and 3 confirmed on Bitcoin (blocks 977426 and 977669)
+Phase: 02 (The Record Runs Itself) — EXECUTING
+Plan: 2 of 14
+Status: Ready to execute
+Last activity: 2026-11-29 — Phase 02 execution started
 
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 
