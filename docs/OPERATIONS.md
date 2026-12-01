@@ -166,7 +166,7 @@ code means and what to do:
 | `weekly_from_unset` | The switch is on but `WEEKLY_LOCKS_FROM` is not set, so weekly locks are not checked | Set the variable |
 | `collector_missing` | A collector subject has no run row at all | Dispatch `collect.yml` in live mode with `confirm_live=LIVE` and read its log |
 | `collector_stale` | The newest run of a subject is older than 36 hours | Same; a lost day of forward data cannot be recovered |
-| `collector_failed` | The newest run of a subject failed (the error code is shown) | Read the collect run; the source may have changed or blocked |
+| `collector_failed` | The latest run of a subject failed on two UTC days in a row (both error codes shown). One failed day is only the note `collector_failed_once` in the report, never an alert; the missing day stays a visible gap and is never backfilled | Read the collect run; the source may have changed or blocked |
 | `proof_missing` | The head record has no timestamp proof 24 hours after it was locked | Run the manual stamp (below) |
 | `proof_pending_overdue` | A proof has been pending more than 48 hours since its commit | Check the calendars; the upgrade job retries daily |
 | `proof_commit_unknown` | A pending proof has no known commit time | Check that the proof is tracked in the repository |

@@ -628,13 +628,91 @@ def test_a_weekly_lock_or_a_final_gap_does_not_count_as_final() -> None:
 # --- Test 4: collectors ---------------------------------------------------------------------------
 
 
-def test_a_failed_run_is_collector_failed_with_its_error_code() -> None:
+def _failed(code: str, hours: int = 1, previous: RunInfo | None = None) -> RunInfo:
+    return RunInfo("failed", code, NOW - timedelta(hours=hours), previous)
+
+
+def test_one_failed_day_is_a_note_not_an_alert() -> None:
     runs = dict(make_input().runs)
-    runs[("apple_lookup", "111")] = RunInfo("failed", "http_503", NOW - timedelta(hours=1))
+    runs[("apple_lookup", "111")] = _failed("http_503")
+    ev = evaluate(make_input(runs=runs))
+    assert ev.ok
+    assert of(ev, "collector_failed") == []
+    (note,) = [n for n in ev.notes if n.code == "collector_failed_once"]
+    assert note.subject == "apple_lookup 111"
+    assert "http_503" in note.message
+    assert "collector_failed_once" in render_report(ev)
+
+
+def test_a_failure_after_a_good_day_is_still_only_a_note() -> None:
+    good = RunInfo("ok", None, NOW - timedelta(hours=25))
+    runs = dict(make_input().runs)
+    runs[("apple_rss", "*")] = _failed("timeout", previous=good)
+    assert evaluate(make_input(runs=runs)).ok
+
+
+def test_two_failed_days_in_a_row_is_collector_failed_with_both_codes() -> None:
+    runs = dict(make_input().runs)
+    prior = RunInfo("failed", "timeout", NOW - timedelta(hours=25))
+    runs[("apple_lookup", "111")] = _failed("http_503", previous=prior)
     ev = evaluate(make_input(runs=runs))
     (alert,) = of(ev, "collector_failed")
     assert alert.subject == "apple_lookup 111"
-    assert "http_503" in alert.message
+    assert "timeout" in alert.message and "http_503" in alert.message
+    assert not ev.ok
+
+
+def test_an_unavailable_previous_day_does_not_make_a_streak() -> None:
+    runs = dict(make_input().runs)
+    prior = RunInfo("unavailable", "no_public_feed", NOW - timedelta(hours=25))
+    runs[("apple_rss", "*")] = _failed("timeout", previous=prior)
+    assert evaluate(make_input(runs=runs)).ok
+
+
+def test_a_lock_problem_alerts_immediately_even_beside_a_single_collector_failure() -> None:
+    runs = dict(make_input().runs)
+    runs[("apple_rss", "*")] = _failed("timeout")
+    ev = evaluate(make_input(runs=runs, verifier_exit=1))
+    assert "ledger_verifier_failed" in codes(ev)
+    assert not ev.ok
+
+
+def test_stale_and_missing_collectors_still_alert_on_first_occurrence() -> None:
+    runs = dict(make_input().runs)
+    runs[("apple_rss", "*")] = RunInfo("ok", None, NOW - COLLECTOR_FRESHNESS - timedelta(hours=1))
+    del runs[("apple_lookup", "111")]
+    assert sorted(codes(evaluate(make_input(runs=runs)))) == [
+        "collector_missing",
+        "collector_stale",
+    ]
+
+
+def test_the_database_reader_counts_days_not_attempts() -> None:
+    from types import SimpleNamespace as NS
+
+    from nowcaster.cli import _newest_runs_with_previous_day
+
+    def row(run_id: int, status: str, when: datetime) -> Any:
+        return NS(
+            run_id=run_id,
+            source="apple_rss",
+            subject="*",
+            status=status,
+            error=status,
+            finished_at=when,
+        )
+
+    day = datetime(2026, 12, 1, 2, 0, tzinfo=UTC)
+    rows = [  # newest first
+        row(5, "failed", day + timedelta(hours=3)),  # same-day rerun, latest of the day
+        row(4, "failed", day),  # same day: collapses, does not make a streak
+        row(3, "ok", day - timedelta(days=1)),
+    ]
+    run = _newest_runs_with_previous_day(rows)[("apple_rss", "*")]
+    assert run.status == "failed"
+    assert run.previous is not None and run.previous.status == "ok"
+    streak = _newest_runs_with_previous_day([*rows[:2]])[("apple_rss", "*")]
+    assert streak.previous is None
 
 
 def test_collector_freshness_boundary_is_36_hours() -> None:
@@ -658,7 +736,12 @@ def test_a_missing_run_is_collector_missing_and_unavailable_careers_are_healthy(
 
 def test_the_three_collector_states_are_separate_codes() -> None:
     runs = {
-        ("apple_rss", "*"): RunInfo("failed", "internal_error", NOW - timedelta(hours=1)),
+        ("apple_rss", "*"): RunInfo(
+            "failed",
+            "internal_error",
+            NOW - timedelta(hours=1),
+            RunInfo("failed", "internal_error", NOW - timedelta(hours=25)),
+        ),
         ("careers", "DMART"): RunInfo("unavailable", "no_public_feed", NOW - timedelta(hours=40)),
     }
     ev = evaluate(make_input(runs=runs))

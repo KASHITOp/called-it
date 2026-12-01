@@ -95,6 +95,8 @@ class RunInfo:
     status: str
     error: str | None
     finished_at: datetime
+    # the latest run of the nearest earlier UTC day (None: there is none), for the two-day rule
+    previous: RunInfo | None = None
 
 
 @dataclass(frozen=True)
@@ -627,9 +629,27 @@ def _check_collectors(inp: WatchdogInput, notes: list[Finding]) -> list[Finding]
             )
         elif run.status not in ("ok", "unavailable"):
             code = safe_subject(run.error or "none")
-            findings.append(
-                Finding("collector_failed", name, f"the newest run of {name} {run.status} ({code})")
-            )
+            prior = run.previous
+            if prior is not None and prior.status not in ("ok", "unavailable"):
+                prior_code = safe_subject(prior.error or "none")
+                findings.append(
+                    Finding(
+                        "collector_failed",
+                        name,
+                        f"the newest two daily runs of {name} both failed "
+                        f"({prior_code}, then {code})",
+                    )
+                )
+            else:
+                # one transient failure is recorded and shown, never an alert (two days running is)
+                notes.append(
+                    Finding(
+                        "collector_failed_once",
+                        name,
+                        f"the newest run of {name} {run.status} ({code}); one failure is a note, "
+                        f"a second day in a row is an alert",
+                    )
+                )
     return findings
 
 

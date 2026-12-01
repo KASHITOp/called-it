@@ -9,10 +9,11 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 
 import sqlalchemy as sa
 import typer
@@ -681,6 +682,28 @@ def _forward_plan(config: SourcesConfig, enabled: tuple[Company, ...]) -> Forwar
     )
 
 
+def _newest_runs_with_previous_day(rows: Sequence[Any]) -> dict[tuple[str, str], RunInfo]:
+    """The newest run per ``(source, subject)``, with the latest run of the day before it attached.
+
+    ``rows`` are newest first. Same-day reruns collapse to the latest of that UTC day, so the
+    two-day failure rule counts days, not attempts.
+    """
+    per_day: dict[tuple[str, str], dict[Any, Any]] = {}
+    for r in rows:
+        days = per_day.setdefault((r.source, r.subject), {})
+        days.setdefault(r.finished_at.astimezone(UTC).date(), r)
+    runs: dict[tuple[str, str], RunInfo] = {}
+    for key, days in per_day.items():
+        newest_first = [days[d] for d in sorted(days, reverse=True)]
+        latest = newest_first[0]
+        prior = None
+        if len(newest_first) > 1:
+            p = newest_first[1]
+            prior = RunInfo(p.status, p.error, p.finished_at)
+        runs[key] = RunInfo(latest.status, latest.error, latest.finished_at, prior)
+    return runs
+
+
 def _watchdog_database(
     settings: Settings,
 ) -> tuple[str | None, HeadInfo | None, dict[tuple[str, str], RunInfo]]:
@@ -704,19 +727,19 @@ def _watchdog_database(
                 .order_by(predictions.c.seq.desc())
                 .limit(1)
             ).first()
-            newest = (
-                sa.select(sa.func.max(collector_runs.c.run_id))
-                .group_by(collector_runs.c.source, collector_runs.c.subject)
-                .scalar_subquery()
-            )
+            # one row per (source, subject): newest two UTC days, latest run of each day. The table
+            # gains about sixteen rows a day, so a bounded recent window is enough.
             run_rows = conn.execute(
                 sa.select(
+                    collector_runs.c.run_id,
                     collector_runs.c.source,
                     collector_runs.c.subject,
                     collector_runs.c.status,
                     collector_runs.c.error,
                     collector_runs.c.finished_at,
-                ).where(collector_runs.c.run_id.in_(newest))
+                )
+                .order_by(collector_runs.c.run_id.desc())
+                .limit(5000)
             ).all()
     except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
         return type(exc).__name__, None, {}
@@ -724,8 +747,7 @@ def _watchdog_database(
         if engine is not None:
             engine.dispose()
     head = None if row is None else HeadInfo(seq=row.seq, hash=row.hash, at=row.created_at)
-    runs = {(r.source, r.subject): RunInfo(r.status, r.error, r.finished_at) for r in run_rows}
-    return None, head, runs
+    return None, head, _newest_runs_with_previous_day(run_rows)
 
 
 def _read_workflow_files(directory: Path) -> dict[str, str | None] | None:
