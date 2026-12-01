@@ -55,7 +55,7 @@ CODE = "\n".join(_code_lines())
 
 
 def test_triggers_dispatch_present_and_no_pull_request_or_workflow_run() -> None:
-    assert re.search(r"(?m)^on:\n  workflow_dispatch:\n", CODE)
+    assert re.search(r"(?m)^on:\n(?:  schedule:\n    - cron: .*\n)?  workflow_dispatch:\n", CODE)
     for banned in ("pull_request", "workflow_run", "push:", "workflow_call", "repository_dispatch"):
         assert banned not in CODE, banned
     assert re.search(r"(?m)^      mode:$", CODE) and re.search(r"(?m)^      confirm_live:$", CODE)

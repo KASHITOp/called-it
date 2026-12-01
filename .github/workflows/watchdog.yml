@@ -26,6 +26,8 @@
 name: watchdog
 
 on:
+  schedule:
+    - cron: "23 4 * * *"
   workflow_dispatch:
     inputs:
       mode:
