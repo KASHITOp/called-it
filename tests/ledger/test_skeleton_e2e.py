@@ -13,6 +13,8 @@ from nowcaster.cli import app
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
+from tests.pg_support import qualified_table
+
 runner = CliRunner()
 
 
@@ -26,7 +28,7 @@ def rules_inputs(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_rules_record_exports_to_matching_ledger_line(
-    migrated_sqlite: sa.Engine, rules_inputs: tuple[Path, Path], tmp_path: Path
+    migrated_db: sa.Engine, rules_inputs: tuple[Path, Path], tmp_path: Path
 ) -> None:
     doc, universe = rules_inputs
     result = runner.invoke(app, ["rules", "--document", str(doc), "--universe", str(universe)])
@@ -42,9 +44,10 @@ def test_rules_record_exports_to_matching_ledger_line(
     assert len(lines) == 1
     line = lines[0]
 
-    with migrated_sqlite.connect() as conn:
+    table = qualified_table(migrated_db, "predictions")
+    with migrated_db.connect() as conn:
         stored_hash, stored_canonical = conn.execute(
-            sa.text("SELECT hash, payload_canonical FROM predictions WHERE seq = 0")
+            sa.text(f"SELECT hash, payload_canonical FROM {table} WHERE seq = 0")
         ).one()
     assert hashlib.sha256(line).hexdigest() == stored_hash
     assert line.decode("ascii") == stored_canonical
@@ -58,46 +61,59 @@ def test_rules_record_exports_to_matching_ledger_line(
     assert payload["universe_sha256"] == hashlib.sha256(universe.read_bytes()).hexdigest()
 
 
-@pytest.mark.parametrize(
-    "statement",
-    [
-        "UPDATE predictions SET ticker = 'X'",
-        "DELETE FROM predictions",
-        "INSERT OR REPLACE INTO predictions SELECT * FROM predictions",
-    ],
-    ids=["update", "delete", "insert-or-replace"],
-)
-def test_raw_mutations_are_refused(
-    migrated_sqlite: sa.Engine, rules_inputs: tuple[Path, Path], statement: str
-) -> None:
+def _record_rules(rules_inputs: tuple[Path, Path]) -> None:
     doc, universe = rules_inputs
     assert (
         runner.invoke(app, ["rules", "--document", str(doc), "--universe", str(universe)]).exit_code
         == 0
     )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["UPDATE {t} SET ticker = 'X'", "DELETE FROM {t}"],
+    ids=["update", "delete"],
+)
+def test_raw_mutations_are_refused(
+    migrated_db: sa.Engine, rules_inputs: tuple[Path, Path], statement: str
+) -> None:
+    _record_rules(rules_inputs)
+    sql = statement.replace("{t}", qualified_table(migrated_db, "predictions"))
+    with pytest.raises(sa.exc.DBAPIError, match="append-only"), migrated_db.begin() as conn:
+        conn.exec_driver_sql(sql)
+
+
+def test_raw_insert_or_replace_is_refused(
+    migrated_sqlite: sa.Engine, rules_inputs: tuple[Path, Path]
+) -> None:
+    # SQLite only: INSERT OR REPLACE is SQLite syntax. The Postgres twin (the replace form there
+    # is INSERT ... ON CONFLICT DO UPDATE) is the "upsert" case of test_mutation_is_blocked in
+    # tests/postgres/test_pg_ledger.py.
+    _record_rules(rules_inputs)
+    statement = "INSERT OR REPLACE INTO predictions SELECT * FROM predictions"
     with pytest.raises(sa.exc.DBAPIError, match="append-only"), migrated_sqlite.begin() as conn:
         conn.exec_driver_sql(statement)
 
 
-def test_db_check_reports_ok(migrated_sqlite: sa.Engine) -> None:
+def test_db_check_reports_ok(migrated_db: sa.Engine, db_backend: str) -> None:
     result = runner.invoke(app, ["db", "check"])
     assert result.exit_code == 0, result.output
-    assert "backend: sqlite" in result.output
+    assert f"backend: {db_backend}" in result.output
     assert "result: OK" in result.output
-    assert "postgresql" not in result.output
+    if db_backend == "sqlite":
+        assert "postgresql" not in result.output
 
 
-def test_dry_run_appends_nothing(
-    migrated_sqlite: sa.Engine, rules_inputs: tuple[Path, Path]
-) -> None:
+def test_dry_run_appends_nothing(migrated_db: sa.Engine, rules_inputs: tuple[Path, Path]) -> None:
     doc, universe = rules_inputs
     result = runner.invoke(
         app, ["rules", "--document", str(doc), "--universe", str(universe), "--dry-run"]
     )
     assert result.exit_code == 0, result.output
     assert '"record_kind":"rules"' in result.output
-    with migrated_sqlite.connect() as conn:
-        assert conn.execute(sa.text("SELECT COUNT(*) FROM predictions")).scalar_one() == 0
+    table = qualified_table(migrated_db, "predictions")
+    with migrated_db.connect() as conn:
+        assert conn.execute(sa.text(f"SELECT COUNT(*) FROM {table}")).scalar_one() == 0
 
 
 def test_live_with_sqlite_is_refused() -> None:

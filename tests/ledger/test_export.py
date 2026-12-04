@@ -24,37 +24,35 @@ def _lines(path: Path) -> list[bytes]:
     return data.split(b"\n")[:-1]
 
 
-def test_second_export_appends_exactly_one_line(migrated_sqlite: sa.Engine, tmp_path: Path) -> None:
+def test_second_export_appends_exactly_one_line(migrated_db: sa.Engine, tmp_path: Path) -> None:
     out = tmp_path / "ledger"
-    append_rules(migrated_sqlite, 1)
-    first = export_ledger(migrated_sqlite, out)
+    append_rules(migrated_db, 1)
+    first = export_ledger(migrated_db, out)
     old = (out / "ledger.jsonl").read_bytes()
     assert (first.records, first.appended_lines) == (1, 1)
 
-    append_record(migrated_sqlite, rules_builder(note="second"))
-    second = export_ledger(migrated_sqlite, out)
+    append_record(migrated_db, rules_builder(note="second"))
+    second = export_ledger(migrated_db, out)
     new = (out / "ledger.jsonl").read_bytes()
     assert (second.records, second.appended_lines, second.head_seq) == (2, 1, 1)
     assert new.startswith(old) and len(_lines(out / "ledger.jsonl")) == 2
     assert hashlib.sha256(_lines(out / "ledger.jsonl")[1]).hexdigest() == second.head_hash
 
 
-def test_re_export_without_new_records_is_a_no_op(
-    migrated_sqlite: sa.Engine, tmp_path: Path
-) -> None:
+def test_re_export_without_new_records_is_a_no_op(migrated_db: sa.Engine, tmp_path: Path) -> None:
     out = tmp_path / "ledger"
-    append_rules(migrated_sqlite, 2)
-    export_ledger(migrated_sqlite, out)
+    append_rules(migrated_db, 2)
+    export_ledger(migrated_db, out)
     before = (out / "ledger.jsonl").read_bytes()
-    report = export_ledger(migrated_sqlite, out)
+    report = export_ledger(migrated_db, out)
     assert report.appended_lines == 0
     assert (out / "ledger.jsonl").read_bytes() == before
 
 
-def test_format_is_lf_ascii_one_record_per_line(migrated_sqlite: sa.Engine, tmp_path: Path) -> None:
+def test_format_is_lf_ascii_one_record_per_line(migrated_db: sa.Engine, tmp_path: Path) -> None:
     out = tmp_path / "ledger"
-    records = append_rules(migrated_sqlite, 3)
-    export_ledger(migrated_sqlite, out)
+    records = append_rules(migrated_db, 3)
+    export_ledger(migrated_db, out)
     data = (out / "ledger.jsonl").read_bytes()
     data.decode("ascii")
     assert b"\r" not in data
@@ -76,37 +74,40 @@ def test_format_is_lf_ascii_one_record_per_line(migrated_sqlite: sa.Engine, tmp_
     ids=["edited-byte", "truncated", "foreign-line", "crlf"],
 )
 def test_non_prefix_ledger_file_aborts_without_writing(
-    migrated_sqlite: sa.Engine, tmp_path: Path, tamper
+    migrated_db: sa.Engine, tmp_path: Path, tamper
 ) -> None:
     out = tmp_path / "ledger"
-    append_rules(migrated_sqlite, 2)
-    export_ledger(migrated_sqlite, out)
+    append_rules(migrated_db, 2)
+    export_ledger(migrated_db, out)
     path = out / "ledger.jsonl"
     tampered = tamper(path.read_bytes())
     path.write_bytes(tampered)
     with pytest.raises(ExportError, match="byte-prefix"):
-        export_ledger(migrated_sqlite, out)
+        export_ledger(migrated_db, out)
     assert path.read_bytes() == tampered
 
 
-def test_empty_ledger_fails_and_creates_nothing(migrated_sqlite: sa.Engine, tmp_path: Path) -> None:
+def test_empty_ledger_fails_and_creates_nothing(migrated_db: sa.Engine, tmp_path: Path) -> None:
     out = tmp_path / "ledger"
     with pytest.raises(ExportError, match="empty"):
-        export_ledger(migrated_sqlite, out)
+        export_ledger(migrated_db, out)
     assert not (out / "ledger.jsonl").exists()
 
 
-def test_snapshot_bytes_are_written_exactly(migrated_sqlite: sa.Engine, tmp_path: Path) -> None:
+def test_snapshot_bytes_are_written_exactly(migrated_db: sa.Engine, tmp_path: Path) -> None:
     out = tmp_path / "ledger"
-    append_rules(migrated_sqlite, 1)
-    append_record(migrated_sqlite, prediction_builder({"b": ["2"], "a": "1"}))
-    report = export_ledger(migrated_sqlite, out)
+    append_rules(migrated_db, 1)
+    append_record(migrated_db, prediction_builder({"b": ["2"], "a": "1"}))
+    report = export_ledger(migrated_db, out)
     assert report.snapshots_written == 1
     assert (out / "snapshots" / "1.json").read_bytes() == b'{"a":"1","b":["2"]}'
     assert not (out / "snapshots" / "0.json").exists()
 
 
 # --- broken chains: bypass the triggers on a throwaway copy -------------------------------
+# SQLite only on purpose: the fixture backs the file up with sqlite3, then deletes the triggers
+# from sqlite_master (PRAGMA writable_schema). Postgres has no equivalent that does not disable a
+# production trigger, so these stay on migrated_sqlite (they inspect SQLite internals).
 
 
 @pytest.fixture
