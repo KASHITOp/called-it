@@ -358,6 +358,9 @@ def _live_settings(universe: Path) -> Settings:
         _env_file=None,
         database_url=NOT_LIVE_HOST_URL,
         calledit_env="live",
+        # live always uses the schema calledit; the Postgres variant of lock_env exports a scratch
+        # schema through CALLEDIT_DB_SCHEMA, which these tests (they never reach a database) override
+        db_schema=None,
         universe_path=universe,
     )
 
