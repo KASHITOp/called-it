@@ -235,6 +235,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lock_env: LockEnv) -> 
 
 
 def _live(**overrides: object) -> Settings:
+    # live always uses the schema calledit: do not inherit the scratch schema the Postgres variant exports
+    overrides = {"db_schema": None, **overrides}
     return Settings(_env_file=None, database_url=PG_URL, calledit_env="live", **overrides)  # type: ignore[arg-type]
 
 
