@@ -58,9 +58,9 @@ def cal(engine: sa.Engine, quarter: FiscalQuarter = Q2, as_of: datetime = AS_OF)
     return reveal_calendar(reader, "DMART", quarter, 1)
 
 
-def test_confirmed_quarter_uses_the_early_bound(migrated_sqlite: sa.Engine) -> None:
-    store(migrated_sqlite, [bu(date(2026, 10, 3)), results(_ts("2026-10-11T12:00:00Z"))])
-    c = cal(migrated_sqlite)
+def test_confirmed_quarter_uses_the_early_bound(migrated_db: sa.Engine) -> None:
+    store(migrated_db, [bu(date(2026, 10, 3)), results(_ts("2026-10-11T12:00:00Z"))])
+    c = cal(migrated_db)
     assert c.status == "confirmed"
     assert c.business_update_at == _ts("2026-10-03T18:29:59Z")  # as stored (late bound)
     assert c.results_at == _ts("2026-10-11T12:00:00Z")
@@ -68,32 +68,32 @@ def test_confirmed_quarter_uses_the_early_bound(migrated_sqlite: sa.Engine) -> N
     assert c.earliest_plausible_reveal == _ts("2026-09-30T18:30:00Z")
 
 
-def test_event_after_as_of_is_not_visible(migrated_sqlite: sa.Engine) -> None:
+def test_event_after_as_of_is_not_visible(migrated_db: sa.Engine) -> None:
     early_ingest = _ts("2026-10-01T00:00:00Z")
     events = [bu(date(2026, 10, 3)), results(_ts("2026-10-11T12:00:00Z"))]
-    store(migrated_sqlite, events, early_ingest)
-    mid = cal(migrated_sqlite, as_of=_ts("2026-10-05T00:00:00Z"))
+    store(migrated_db, events, early_ingest)
+    mid = cal(migrated_db, as_of=_ts("2026-10-05T00:00:00Z"))
     assert mid.status == "confirmed"
     assert mid.results_at is None
     assert mid.business_update_at == _ts("2026-10-03T18:29:59Z")
     # A date-only event is known only once its late bound has passed (strict <).
-    early = cal(migrated_sqlite, as_of=_ts("2026-10-03T18:29:59Z"))
+    early = cal(migrated_db, as_of=_ts("2026-10-03T18:29:59Z"))
     assert early.status == "expected"
     assert early.reveal_at is None
     assert early.business_update_at is None
 
 
 def test_event_ingested_after_as_of_is_not_visible_in_live_mode(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
-    store(migrated_sqlite, [results(_ts("2026-10-11T12:00:00Z"))])
-    assert cal(migrated_sqlite, as_of=_ts("2026-10-19T00:00:00Z")).status == "expected"
-    assert cal(migrated_sqlite, as_of=INGESTED).status == "confirmed"
+    store(migrated_db, [results(_ts("2026-10-11T12:00:00Z"))])
+    assert cal(migrated_db, as_of=_ts("2026-10-19T00:00:00Z")).status == "expected"
+    assert cal(migrated_db, as_of=INGESTED).status == "confirmed"
 
 
-def test_quarter_without_events_is_expected(migrated_sqlite: sa.Engine) -> None:
-    store(migrated_sqlite, [bu(date(2026, 10, 3)), results(_ts("2026-10-11T12:00:00Z"))])
-    c = cal(migrated_sqlite, Q3)
+def test_quarter_without_events_is_expected(migrated_db: sa.Engine) -> None:
+    store(migrated_db, [bu(date(2026, 10, 3)), results(_ts("2026-10-11T12:00:00Z"))])
+    c = cal(migrated_db, Q3)
     assert c.status == "expected"
     assert c.reveal_at is None
     assert c.business_update_at is None
@@ -101,39 +101,39 @@ def test_quarter_without_events_is_expected(migrated_sqlite: sa.Engine) -> None:
     assert c.earliest_plausible_reveal == _ts("2026-12-31T18:30:00Z")
 
 
-def test_same_ist_date_business_update_and_results(migrated_sqlite: sa.Engine) -> None:
-    store(migrated_sqlite, [bu(date(2026, 10, 11)), results(_ts("2026-10-11T12:00:00Z"))])
-    c = cal(migrated_sqlite)
+def test_same_ist_date_business_update_and_results(migrated_db: sa.Engine) -> None:
+    store(migrated_db, [bu(date(2026, 10, 11)), results(_ts("2026-10-11T12:00:00Z"))])
+    c = cal(migrated_db)
     # The date-only business update's early bound (00:00 IST) precedes the exact results time.
     assert c.reveal_at == _ts("2026-10-10T18:30:00Z")
     assert c.results_at == _ts("2026-10-11T12:00:00Z")
 
 
-def test_exact_results_before_date_only_business_update(migrated_sqlite: sa.Engine) -> None:
-    store(migrated_sqlite, [results(_ts("2026-10-02T12:00:00Z")), bu(date(2026, 10, 3))])
-    assert cal(migrated_sqlite).reveal_at == _ts("2026-10-02T12:00:00Z")
+def test_exact_results_before_date_only_business_update(migrated_db: sa.Engine) -> None:
+    store(migrated_db, [results(_ts("2026-10-02T12:00:00Z")), bu(date(2026, 10, 3))])
+    assert cal(migrated_db).reveal_at == _ts("2026-10-02T12:00:00Z")
 
 
-def test_date_only_results_reveal_at_is_start_of_day(migrated_sqlite: sa.Engine) -> None:
-    store(migrated_sqlite, [results_date_only(date(2026, 10, 11))])
-    c = cal(migrated_sqlite)
+def test_date_only_results_reveal_at_is_start_of_day(migrated_db: sa.Engine) -> None:
+    store(migrated_db, [results_date_only(date(2026, 10, 11))])
+    c = cal(migrated_db)
     assert c.results_at == _ts("2026-10-11T18:29:59Z")
     assert c.reveal_at == _ts("2026-10-10T18:30:00Z")
 
 
-def test_other_company_and_quarter_events_are_ignored(migrated_sqlite: sa.Engine) -> None:
+def test_other_company_and_quarter_events_are_ignored(migrated_db: sa.Engine) -> None:
     store(
-        migrated_sqlite,
+        migrated_db,
         [
             results(_ts("2026-10-11T12:00:00Z"), ticker="TITAN"),
             results(_ts("2026-07-11T12:00:00Z"), quarter="Q1FY27"),
         ],
     )
-    assert cal(migrated_sqlite).status == "expected"
+    assert cal(migrated_db).status == "expected"
 
 
-def test_reveal_calendar_rejects_bad_arguments(migrated_sqlite: sa.Engine) -> None:
-    reader = PointInTimeReader(migrated_sqlite, AS_OF, "live")
+def test_reveal_calendar_rejects_bad_arguments(migrated_db: sa.Engine) -> None:
+    reader = PointInTimeReader(migrated_db, AS_OF, "live")
     with pytest.raises(TypeError):
         reveal_calendar(reader, "DMART", "Q2FY27", 1)  # type: ignore[arg-type]
     with pytest.raises(ValueError):
@@ -153,7 +153,7 @@ def _block(output: str, ticker: str) -> str:
     return output.split(f"company {ticker}\n", 1)[1].split("company ", 1)[0]
 
 
-def test_cli_calendar_reads_stored_events(migrated_sqlite: sa.Engine, runner: CliRunner) -> None:
+def test_cli_calendar_reads_stored_events(migrated_db: sa.Engine, runner: CliRunner) -> None:
     fixture = REPO_ROOT / "tests" / "fixtures" / "seed_fixture_SYNTHETIC.csv"
     loaded = runner.invoke(app, ["seed", "load", "--csv", str(fixture)])
     assert loaded.exit_code == 0, loaded.output

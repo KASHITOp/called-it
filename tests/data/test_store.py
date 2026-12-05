@@ -25,6 +25,7 @@ from calledit_data.store.writer import (
 )
 
 from tests.conftest import REPO_ROOT
+from tests.pg_support import qualified_table
 
 KEY = "rev.consolidated.DMART"
 T_AVAIL = datetime(2026, 10, 11, 12, 0, 0, tzinfo=UTC)
@@ -78,7 +79,9 @@ def _counts(engine: sa.Engine) -> tuple[int, int, int]:
 
 def _raw_rows(engine: sa.Engine, table: str) -> list[tuple]:
     with engine.connect() as conn:
-        return list(conn.exec_driver_sql(f"SELECT * FROM {table} ORDER BY 1"))
+        return list(
+            conn.exec_driver_sql(f"SELECT * FROM {qualified_table(engine, table)} ORDER BY 1")
+        )
 
 
 # --- PIT-01: explicit, complete rows ----------------------------------------------------
@@ -104,26 +107,26 @@ def _raw_rows(engine: sa.Engine, table: str) -> list[tuple]:
     ids=lambda c: next(iter(c)) + "=" + repr(next(iter(c.values()))),
 )
 def test_incomplete_or_untyped_observation_is_rejected(
-    migrated_sqlite: sa.Engine, change: dict
+    migrated_db: sa.Engine, change: dict
 ) -> None:
     with pytest.raises(StoreError):
-        _write(migrated_sqlite, [replace(OBS, **change)])
-    assert _counts(migrated_sqlite) == (0, 0, 0)
+        _write(migrated_db, [replace(OBS, **change)])
+    assert _counts(migrated_db) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("ingested_at", [None, datetime(2026, 11, 18, 6, 0, 0)])
 def test_missing_or_naive_ingested_at_is_rejected(
-    migrated_sqlite: sa.Engine, ingested_at: datetime | None
+    migrated_db: sa.Engine, ingested_at: datetime | None
 ) -> None:
     with pytest.raises(StoreError, match="ingested_at"):
-        _write(migrated_sqlite, [OBS], ingested_at)  # type: ignore[arg-type]
-    with pytest.raises(StoreError, match="ingested_at"), migrated_sqlite.begin() as conn:
+        _write(migrated_db, [OBS], ingested_at)  # type: ignore[arg-type]
+    with pytest.raises(StoreError, match="ingested_at"), migrated_db.begin() as conn:
         insert_reveal_events(conn, [EVENT], ingested_at)  # type: ignore[arg-type]
 
 
-def test_event_with_naive_or_sub_second_time_is_rejected(migrated_sqlite: sa.Engine) -> None:
+def test_event_with_naive_or_sub_second_time_is_rejected(migrated_db: sa.Engine) -> None:
     for bad in (datetime(2026, 10, 11, 12, 0, 0), T_AVAIL + timedelta(microseconds=1)):
-        with pytest.raises(StoreError), migrated_sqlite.begin() as conn:
+        with pytest.raises(StoreError), migrated_db.begin() as conn:
             insert_reveal_events(conn, [replace(EVENT, event_at=bad)], T_INGEST)
 
 
@@ -167,52 +170,52 @@ def test_db_has_no_server_defaults_and_requires_the_time_columns(
 # --- idempotency and revisions ----------------------------------------------------------
 
 
-def test_reinserting_identical_rows_inserts_nothing(migrated_sqlite: sa.Engine) -> None:
-    assert _write(migrated_sqlite, [OBS]) == 1
+def test_reinserting_identical_rows_inserts_nothing(migrated_db: sa.Engine) -> None:
+    assert _write(migrated_db, [OBS]) == 1
     # A later ingestion of the same content is the same row (ingested_at is not hashed).
-    assert _write(migrated_sqlite, [OBS], T_INGEST + timedelta(days=1)) == 0
-    assert _write(migrated_sqlite, [OBS, OBS]) == 0
-    with migrated_sqlite.begin() as conn:
+    assert _write(migrated_db, [OBS], T_INGEST + timedelta(days=1)) == 0
+    assert _write(migrated_db, [OBS, OBS]) == 0
+    with migrated_db.begin() as conn:
         assert insert_reveal_events(conn, [EVENT, EVENT], T_INGEST) == 1
         assert insert_reveal_events(conn, [EVENT], T_INGEST) == 0
-    assert _counts(migrated_sqlite) == (1, 1, 1)
+    assert _counts(migrated_db) == (1, 1, 1)
 
 
-def test_restatement_adds_row_and_keeps_original(migrated_sqlite: sa.Engine) -> None:
-    assert _write(migrated_sqlite, [OBS]) == 1
-    original = _raw_rows(migrated_sqlite, "observations")
+def test_restatement_adds_row_and_keeps_original(migrated_db: sa.Engine) -> None:
+    assert _write(migrated_db, [OBS]) == 1
+    original = _raw_rows(migrated_db, "observations")
     restated = replace(
         OBS,
         value=Decimal("10750.00"),
         available_at=T_AVAIL + timedelta(days=90),
         vintage="restated",
     )
-    assert _write(migrated_sqlite, [OBS, restated], T_INGEST + timedelta(days=100)) == 1
-    after = _raw_rows(migrated_sqlite, "observations")
+    assert _write(migrated_db, [OBS, restated], T_INGEST + timedelta(days=100)) == 1
+    after = _raw_rows(migrated_db, "observations")
     assert len(after) == 2
     assert after[0] == original[0]  # byte-identical first-reported row
     assert after[1][3] == "10750.000000"
 
 
 def test_two_vintages_with_different_available_at_are_both_stored(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     later = replace(OBS, available_at=T_AVAIL + timedelta(hours=1))
-    assert _write(migrated_sqlite, [OBS, later]) == 2
+    assert _write(migrated_db, [OBS, later]) == 2
 
 
-def test_existing_series_with_different_metadata_is_refused(migrated_sqlite: sa.Engine) -> None:
-    with migrated_sqlite.begin() as conn:
+def test_existing_series_with_different_metadata_is_refused(migrated_db: sa.Engine) -> None:
+    with migrated_db.begin() as conn:
         first = _series(conn)
         assert _series(conn) == first
-    with pytest.raises(StoreError, match="different unit"), migrated_sqlite.begin() as conn:
+    with pytest.raises(StoreError, match="different unit"), migrated_db.begin() as conn:
         ensure_series(
             conn, KEY, "seed_csv", "revenue", "DMART", "inr_lakh", "quarterly", "manual_seed"
         )
 
 
-def test_unknown_series_is_refused(migrated_sqlite: sa.Engine) -> None:
-    with pytest.raises(StoreError, match="unknown series"), migrated_sqlite.begin() as conn:
+def test_unknown_series_is_refused(migrated_db: sa.Engine) -> None:
+    with pytest.raises(StoreError, match="unknown series"), migrated_db.begin() as conn:
         insert_observations(conn, [OBS], T_INGEST)
 
 
@@ -303,18 +306,18 @@ def test_store_triggers_exist(migrated_sqlite: sa.Engine) -> None:
 # --- one transaction ----------------------------------------------------------------------
 
 
-def test_failed_load_leaves_store_unchanged(migrated_sqlite: sa.Engine) -> None:
+def test_failed_load_leaves_store_unchanged(migrated_db: sa.Engine) -> None:
     good = [OBS, replace(OBS, period_date=date(2026, 6, 30), available_at=T_AVAIL - timedelta(90))]
     bad_last = replace(OBS, period_date=date(2026, 3, 31), available_at=datetime(2026, 4, 1))
-    with pytest.raises(StoreError), migrated_sqlite.begin() as conn:
+    with pytest.raises(StoreError), migrated_db.begin() as conn:
         _series(conn)
         assert insert_observations(conn, good, T_INGEST) == 2
         insert_observations(conn, [bad_last], T_INGEST)  # the last row fails
-    assert _counts(migrated_sqlite) == (0, 0, 0)
+    assert _counts(migrated_db) == (0, 0, 0)
 
 
 def test_seed_load_failing_mid_write_leaves_store_unchanged(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from calledit_data.db.settings import get_settings
 
@@ -324,11 +327,11 @@ def test_seed_load_failing_mid_write_leaves_store_unchanged(
     monkeypatch.setattr(seed_loader, "insert_reveal_events", boom)
     with pytest.raises(RuntimeError, match="interrupted"):
         load_seed(
-            migrated_sqlite,
+            migrated_db,
             FIXTURE,
             RULES,
             get_settings(),
             now=T_INGEST,
             dry_run=False,
         )
-    assert _counts(migrated_sqlite) == (0, 0, 0)
+    assert _counts(migrated_db) == (0, 0, 0)

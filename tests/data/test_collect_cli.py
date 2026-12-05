@@ -73,7 +73,7 @@ def run_rows(engine: sa.Engine) -> list[sa.Row]:
         return list(conn.execute(sa.select(collector_runs).order_by(collector_runs.c.run_id)))
 
 
-def test_collect_forward_writes_chart_rows_and_a_run(migrated_sqlite: sa.Engine) -> None:
+def test_collect_forward_writes_chart_rows_and_a_run(migrated_db: sa.Engine) -> None:
     with respx.mock(assert_all_called=True) as router:
         routes = mock_apple(router)
         result = collect(["--source", "apple"])
@@ -82,7 +82,7 @@ def test_collect_forward_writes_chart_rows_and_a_run(migrated_sqlite: sa.Engine)
     assert "apple_rss * ok rows=9 error=none" in result.output
     assert "apple_lookup 434613896 ok rows=1 error=none" in result.output
 
-    data = stored(migrated_sqlite)
+    data = stored(migrated_db)
     for app_id in ALL_APPS:
         (charted,) = data[f"apple.top_free_in.charted.{app_id}"]
         assert charted.value == Decimal(1 if app_id in RANKS else 0)
@@ -103,7 +103,7 @@ def test_collect_forward_writes_chart_rows_and_a_run(migrated_sqlite: sa.Engine)
         assert row.period_date == IST_DATE  # the IST date, not the UTC date
         assert row.source_ref.startswith("https://")
 
-    chart_run, *lookup_runs = run_rows(migrated_sqlite)
+    chart_run, *lookup_runs = run_rows(migrated_db)
     assert (chart_run.source, chart_run.subject, chart_run.status, chart_run.rows_written) == (
         "apple_rss",
         "*",
@@ -122,17 +122,17 @@ def test_collect_forward_writes_chart_rows_and_a_run(migrated_sqlite: sa.Engine)
     assert "run_id" in listing.output.splitlines()[0]
 
 
-def test_series_metadata_is_forward_collected(migrated_sqlite: sa.Engine) -> None:
+def test_series_metadata_is_forward_collected(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         mock_apple(router)
         assert collect(["--source", "apple"]).exit_code == 0
-    with migrated_sqlite.connect() as conn:
+    with migrated_db.connect() as conn:
         modes = set(conn.execute(sa.select(series.c.collection_mode)).scalars())
     assert modes == {"forward_collected"}
 
 
 def test_collect_forward_play_writes_two_series_per_package(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
     with respx.mock(assert_all_called=True) as router:
@@ -143,7 +143,7 @@ def test_collect_forward_play_writes_two_series_per_package(
     assert "play_details in.dmart ok rows=2 error=none" in result.output
     assert "play_details com.caratlane.android ok rows=2 error=none" in result.output
 
-    data = stored(migrated_sqlite)
+    data = stored(migrated_db)
     assert len(data) == 12  # a rating count and a score for each of six packages
     assert all(key.startswith("play.") for key in data)
     for rows in data.values():
@@ -152,12 +152,12 @@ def test_collect_forward_play_writes_two_series_per_package(
         assert row.availability_basis == "collector_fetch_time"
         assert row.available_at == NOW
         assert row.period_date == IST_DATE
-    assert len(run_rows(migrated_sqlite)) == 6
-    assert {r.source for r in run_rows(migrated_sqlite)} == {"play_details"}
+    assert len(run_rows(migrated_db)) == 6
+    assert {r.source for r in run_rows(migrated_db)} == {"play_details"}
 
 
 def test_a_play_page_that_fails_writes_a_failed_row_for_that_package_only(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
     with respx.mock() as router:
@@ -171,9 +171,9 @@ def test_a_play_page_that_fails_writes_a_failed_row_for_that_package_only(
         result = collect(["--source", "play"])
     assert result.exit_code == 3, result.output
     assert "play_details in.dmart failed rows=0 error=http_403" in result.output
-    assert "play.score.in.dmart" not in stored(migrated_sqlite)
-    assert len(stored(migrated_sqlite)) == 10
-    first = run_rows(migrated_sqlite)[0]
+    assert "play.score.in.dmart" not in stored(migrated_db)
+    assert len(stored(migrated_db)) == 10
+    first = run_rows(migrated_db)[0]
     assert (first.subject, first.status, first.rows_written, first.error) == (
         "in.dmart",
         "failed",
@@ -183,7 +183,7 @@ def test_a_play_page_that_fails_writes_a_failed_row_for_that_package_only(
 
 
 def test_all_sources_together_with_one_failing_still_write_the_others_and_exit_3(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
     with respx.mock() as router:
@@ -192,11 +192,11 @@ def test_all_sources_together_with_one_failing_still_write_the_others_and_exit_3
         result = collect()
     assert result.exit_code == 3, result.output
     assert "Traceback" not in result.output
-    data = stored(migrated_sqlite)
+    data = stored(migrated_db)
     assert len([k for k in data if k.startswith("apple.")]) == 15  # Apple is fully written
     assert not [k for k in data if k.startswith("play.")]  # Play wrote nothing
     by_source: dict[str, set[str]] = {}
-    for row in run_rows(migrated_sqlite):
+    for row in run_rows(migrated_db):
         by_source.setdefault(row.source, set()).add(row.status)
     assert by_source == {
         "apple_rss": {"ok"},
@@ -210,7 +210,7 @@ def test_all_sources_together_with_one_failing_still_write_the_others_and_exit_3
 
 
 def test_a_run_of_every_source_with_a_healthy_network_exits_0(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
     with respx.mock(assert_all_called=True) as router:
@@ -218,12 +218,12 @@ def test_a_run_of_every_source_with_a_healthy_network_exits_0(
         mock_play(router)
         result = collect()
     assert result.exit_code == 0, result.output
-    assert len(run_rows(migrated_sqlite)) == 7 + 6 + 3
-    assert len(stored(migrated_sqlite)) == 15 + 12  # no careers series exists
+    assert len(run_rows(migrated_db)) == 7 + 6 + 3
+    assert len(stored(migrated_db)) == 15 + 12  # no careers series exists
 
 
 def test_a_malformed_chart_is_a_failed_run_with_zero_chart_rows(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     broken = json.dumps({"feed": {"country": "in", "results": "nope"}}).encode()
     with respx.mock() as router:
@@ -231,8 +231,8 @@ def test_a_malformed_chart_is_a_failed_run_with_zero_chart_rows(
         result = collect(["--source", "apple"])
     assert result.exit_code == 3, result.output
     assert "apple_rss * failed rows=0 error=parse_error" in result.output
-    assert not [k for k in stored(migrated_sqlite) if k.startswith("apple.top_free")]
-    chart_run = run_rows(migrated_sqlite)[0]
+    assert not [k for k in stored(migrated_db) if k.startswith("apple.top_free")]
+    chart_run = run_rows(migrated_db)[0]
     assert (chart_run.status, chart_run.rows_written, chart_run.error) == (
         "failed",
         0,
@@ -255,7 +255,7 @@ def test_help_lists_the_options() -> None:
     assert invoke(["runs", "--help"]).exit_code == 0
 
 
-def test_runs_on_an_empty_log_says_so(migrated_sqlite: sa.Engine) -> None:
+def test_runs_on_an_empty_log_says_so(migrated_db: sa.Engine) -> None:
     result = invoke(["runs"])
     assert result.exit_code == 0
     assert "(no runs recorded)" in result.output
@@ -341,14 +341,14 @@ def test_runs_on_an_unmigrated_database_prints_only_fixed_text(
 
 
 def test_a_dead_network_exits_3_with_unavailable_rows_and_no_traceback(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock(assert_all_called=False) as router:
         router.route().mock(side_effect=httpx.ConnectError("no route to host"))
         result = collect()
     assert result.exit_code == 0, result.output  # unavailable is healthy, not failed
     assert "Traceback" not in result.output
-    rows = run_rows(migrated_sqlite)
+    rows = run_rows(migrated_db)
     assert len(rows) == 7 + 6 + 3
     # robots.txt is unreadable on every host: every subject is unavailable, no content request.
     assert {(r.status, r.error, r.rows_written) for r in rows if r.source != "careers"} == {
@@ -360,10 +360,10 @@ def test_a_dead_network_exits_3_with_unavailable_rows_and_no_traceback(
         ("ETERNAL", "terms_prohibit"),
         ("TITAN", "terms_unverified"),
     }
-    assert stored(migrated_sqlite) == {}
+    assert stored(migrated_db) == {}
 
 
-def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_sqlite: sa.Engine) -> None:
+def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(side_effect=httpx.ConnectError("down"))
@@ -373,14 +373,14 @@ def test_a_dead_network_after_robots_exits_3_with_failed_rows(migrated_sqlite: s
     assert result.exit_code == 3, result.output
     assert "Traceback" not in result.output
     assert "apple_rss * failed rows=0 error=network_error" in result.output
-    rows = run_rows(migrated_sqlite)
+    rows = run_rows(migrated_db)
     assert {r.status for r in rows if r.source != "careers"} == {"failed"}
     assert {r.status for r in rows if r.source == "careers"} == {"unavailable"}  # decisions
-    assert stored(migrated_sqlite) == {}
+    assert stored(migrated_db) == {}
 
 
 def test_a_config_naming_a_company_that_is_not_enabled_is_refused(
-    migrated_sqlite: sa.Engine, tmp_path: Path
+    migrated_db: sa.Engine, tmp_path: Path
 ) -> None:
     text = SOURCES.read_text(encoding="utf-8") + (
         '\n[[play_apps]]\nticker = "NOSUCH"\npackage_id = "com.example.app"\nname = "Example"\n'

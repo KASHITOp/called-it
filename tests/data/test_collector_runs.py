@@ -95,11 +95,11 @@ def test_mutation_is_refused_and_a_new_row_still_inserts(
 # --- Test 2: accepted runs ---------------------------------------------------------------
 
 
-def test_ok_failed_and_unavailable_runs_are_recorded(migrated_sqlite: sa.Engine) -> None:
+def test_ok_failed_and_unavailable_runs_are_recorded(migrated_db: sa.Engine) -> None:
     assert RUN_STATUSES == ("ok", "failed", "unavailable")
-    ids = [_insert(migrated_sqlite, run) for run in (OK, FAILED, UNAVAILABLE)]
+    ids = [_insert(migrated_db, run) for run in (OK, FAILED, UNAVAILABLE)]
     assert ids == [1, 2, 3]
-    ok, failed, unavailable = _rows(migrated_sqlite)
+    ok, failed, unavailable = _rows(migrated_db)
     assert (ok.status, ok.rows_written, ok.error) == ("ok", 6, None)
     assert (failed.status, failed.rows_written, failed.error) == ("failed", 0, "http_503")
     assert (unavailable.status, unavailable.rows_written, unavailable.error) == (
@@ -113,10 +113,10 @@ def test_ok_failed_and_unavailable_runs_are_recorded(migrated_sqlite: sa.Engine)
     assert ok.code_git_sha == SHA
 
 
-def test_optional_fields_may_be_absent(migrated_sqlite: sa.Engine) -> None:
+def test_optional_fields_may_be_absent(migrated_db: sa.Engine) -> None:
     run = replace(OK, github_run_id=None, code_git_sha=None)
-    _insert(migrated_sqlite, run)
-    (row,) = _rows(migrated_sqlite)
+    _insert(migrated_db, run)
+    (row,) = _rows(migrated_db)
     assert row.github_run_id is None
     assert row.code_git_sha is None
 
@@ -162,22 +162,20 @@ def test_optional_fields_may_be_absent(migrated_sqlite: sa.Engine) -> None:
     ],
     ids=lambda c: "-".join(f"{k}={v!r}"[:40] for k, v in c.items()),
 )
-def test_impossible_run_is_refused_and_writes_nothing(
-    migrated_sqlite: sa.Engine, change: dict
-) -> None:
+def test_impossible_run_is_refused_and_writes_nothing(migrated_db: sa.Engine, change: dict) -> None:
     with pytest.raises(StoreError):
-        _insert(migrated_sqlite, replace(OK, **change))
-    assert _rows(migrated_sqlite) == []
+        _insert(migrated_db, replace(OK, **change))
+    assert _rows(migrated_db) == []
 
 
-def test_non_run_object_is_refused(migrated_sqlite: sa.Engine) -> None:
+def test_non_run_object_is_refused(migrated_db: sa.Engine) -> None:
     with pytest.raises(StoreError, match="CollectorRunIn"):
-        _insert(migrated_sqlite, {"source": "x"})  # type: ignore[arg-type]
+        _insert(migrated_db, {"source": "x"})  # type: ignore[arg-type]
 
 
-def test_equal_instants_are_allowed(migrated_sqlite: sa.Engine) -> None:
-    _insert(migrated_sqlite, replace(OK, finished_at=START))
-    assert len(_rows(migrated_sqlite)) == 1
+def test_equal_instants_are_allowed(migrated_db: sa.Engine) -> None:
+    _insert(migrated_db, replace(OK, finished_at=START))
+    assert len(_rows(migrated_db)) == 1
 
 
 # --- Test 4: period_date is the IST date of finished_at ----------------------------------
@@ -193,13 +191,13 @@ def test_equal_instants_are_allowed(migrated_sqlite: sa.Engine) -> None:
     ],
 )
 def test_period_date_is_the_ist_date_of_finished_at(
-    migrated_sqlite: sa.Engine, finished: datetime, expected: date
+    migrated_db: sa.Engine, finished: datetime, expected: date
 ) -> None:
     _insert(
-        migrated_sqlite,
+        migrated_db,
         replace(OK, started_at=finished - timedelta(seconds=5), finished_at=finished),
     )
-    (row,) = _rows(migrated_sqlite)
+    (row,) = _rows(migrated_db)
     assert row.period_date == expected
 
 

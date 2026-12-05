@@ -76,15 +76,15 @@ def stored(engine: sa.Engine) -> dict[str, list[sa.Row]]:
 
 
 def test_play_stores_the_rating_count_and_score_of_each_package(
-    migrated_sqlite: sa.Engine, _fake_parse_dom: list[tuple[str, str]]
+    migrated_db: sa.Engine, _fake_parse_dom: list[tuple[str, str]]
 ) -> None:
     with respx.mock(assert_all_called=True) as router:
         routes = mock_play(router)
         robots, details = routes.robots, routes.details
-        results = run(migrated_sqlite, only=["play"])
+        results = run(migrated_db, only=["play"])
     assert (robots.call_count, details.call_count) == (1, 6)  # one request per package
 
-    data = stored(migrated_sqlite)
+    data = stored(migrated_db)
     assert sorted(data) == sorted(
         [f"play.rating_count.{p}" for p in PACKAGES] + [f"play.score.{p}" for p in PACKAGES]
     )
@@ -109,7 +109,7 @@ def test_play_stores_the_rating_count_and_score_of_each_package(
     assert [(r.source, r.subject, r.status, r.rows_written, r.error) for r in results] == [
         ("play_details", package, "ok", 2, None) for package in PACKAGES
     ]
-    assert [(r.source, r.subject, r.status) for r in run_rows(migrated_sqlite)] == [
+    assert [(r.source, r.subject, r.status) for r in run_rows(migrated_db)] == [
         ("play_details", package, "ok") for package in PACKAGES
     ]
     # The parser is asked about exactly the page that was fetched, and nothing else.
@@ -120,12 +120,12 @@ def test_play_stores_the_rating_count_and_score_of_each_package(
 
 
 def test_play_series_are_forward_collected_and_named_per_package(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock() as router:
         mock_play(router)
-        run(migrated_sqlite, only=["play"])
-    with migrated_sqlite.connect() as conn:
+        run(migrated_db, only=["play"])
+    with migrated_db.connect() as conn:
         rows = list(conn.execute(sa.select(series)))
     assert {r.collection_mode for r in rows} == {"forward_collected"}
     assert {r.source for r in rows} == {"play_details"}
@@ -137,13 +137,13 @@ def test_play_series_are_forward_collected_and_named_per_package(
 
 
 def test_receipt_time_is_read_after_each_body_and_never_after_ingest(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     clock = SteppingClock()
     with respx.mock() as router:
         mock_play(router)
-        run(migrated_sqlite, clock=clock, only=["play"])
-    rows = stored(migrated_sqlite)
+        run(migrated_db, clock=clock, only=["play"])
+    rows = stored(migrated_db)
     per_package = [rows[f"play.score.{p}"][0] for p in PACKAGES]
     available = [r.available_at for r in per_package]
     assert available == sorted(available)
@@ -153,19 +153,19 @@ def test_receipt_time_is_read_after_each_body_and_never_after_ingest(
             (row,) = rows[key]
             assert row.ingested_at >= row.available_at  # no back-dating, no future availability
             assert row.ingested_at - row.available_at < timedelta(minutes=30)
-    started = {r.started_at for r in run_rows(migrated_sqlite)}
+    started = {r.started_at for r in run_rows(migrated_db)}
     assert max(started) <= min(available)  # the run began before any body arrived
 
 
 # --- Test 3: the gap between requests ---------------------------------------------------------
 
 
-def test_a_gap_separates_package_requests_and_tests_never_sleep(migrated_sqlite: sa.Engine) -> None:
+def test_a_gap_separates_package_requests_and_tests_never_sleep(migrated_db: sa.Engine) -> None:
     sleeps: list[float] = []
     with respx.mock() as router:
         mock_play(router)
         run_forward(
-            migrated_sqlite,
+            migrated_db,
             make_plan(),
             fixed_clock(),
             only=["play"],
@@ -179,28 +179,28 @@ def test_a_gap_separates_package_requests_and_tests_never_sleep(migrated_sqlite:
 
 
 def test_the_real_parser_on_a_page_without_data_is_a_failed_parse_error_row(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from google_play_scraper.features.app import parse_dom  # test-only: the real parser
 
     monkeypatch.setattr(play, "parse_dom", parse_dom)
     with respx.mock() as router:
         mock_play(router, body=b"<html><head></head><body>not a play page</body></html>")
-        results = run(migrated_sqlite, only=["play"])
+        results = run(migrated_db, only=["play"])
     assert {(r.status, r.rows_written, r.error) for r in results} == {("failed", 0, "parse_error")}
-    assert count_observations(migrated_sqlite) == 0
-    assert {r.status for r in run_rows(migrated_sqlite)} == {"failed"}
-    assert len(run_rows(migrated_sqlite)) == 6  # every package still has its run row
+    assert count_observations(migrated_db) == 0
+    assert {r.status for r in run_rows(migrated_db)} == {"failed"}
+    assert len(run_rows(migrated_db)) == 6  # every package still has its run row
 
 
 # --- Test 5: no chart, search or review URL, one request per package ---------------------------
 
 
-def test_only_details_urls_are_ever_requested(migrated_sqlite: sa.Engine) -> None:
+def test_only_details_urls_are_ever_requested(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_play(router)
         robots, details = routes.robots, routes.details
-        run(migrated_sqlite, only=["play"])
+        run(migrated_db, only=["play"])
     urls = [str(call.request.url) for call in [*robots.calls, *details.calls]]
     assert urls[0] == PLAY_ROBOTS_URL
     for url in urls[1:]:
@@ -253,49 +253,49 @@ def _statuses(engine: sa.Engine) -> set[tuple[str, int, str | None]]:
     return {(r.status, r.rows_written, r.error) for r in run_rows(engine)}
 
 
-def test_a_503_is_retried_then_recorded_as_failed(migrated_sqlite: sa.Engine) -> None:
+def test_a_503_is_retried_then_recorded_as_failed(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_play(router, status=503)
-        run(migrated_sqlite, only=["play"])
+        run(migrated_db, only=["play"])
     assert routes.details.call_count == 6 * 4  # the first try and three retries, per package
-    assert _statuses(migrated_sqlite) == {("failed", 0, "http_503")}
-    assert count_observations(migrated_sqlite) == 0
+    assert _statuses(migrated_db) == {("failed", 0, "http_503")}
+    assert count_observations(migrated_db) == 0
 
 
-def test_a_403_is_requested_once_per_package_and_never_retried(migrated_sqlite: sa.Engine) -> None:
+def test_a_403_is_requested_once_per_package_and_never_retried(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_play(router, status=403)
-        run(migrated_sqlite, only=["play"])
+        run(migrated_db, only=["play"])
     assert routes.details.call_count == 6
-    assert _statuses(migrated_sqlite) == {("failed", 0, "http_403")}
-    assert count_observations(migrated_sqlite) == 0
+    assert _statuses(migrated_db) == {("failed", 0, "http_403")}
+    assert count_observations(migrated_db) == 0
 
 
 def test_a_robots_disallow_makes_every_package_unavailable_with_no_page_request(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock(assert_all_called=False) as router:
         routes = mock_play(router)
         routes.robots.mock(
             return_value=httpx.Response(200, text="User-agent: *\nDisallow: /store/apps/details\n")
         )
-        run(migrated_sqlite, only=["play"])
+        run(migrated_db, only=["play"])
     assert routes.details.call_count == 0
     assert routes.robots.call_count == 1
-    assert _statuses(migrated_sqlite) == {("unavailable", 0, "robots_disallowed")}
-    assert count_observations(migrated_sqlite) == 0
+    assert _statuses(migrated_db) == {("unavailable", 0, "robots_disallowed")}
+    assert count_observations(migrated_db) == 0
 
 
-def test_an_unreadable_robots_file_fails_closed(migrated_sqlite: sa.Engine) -> None:
+def test_an_unreadable_robots_file_fails_closed(migrated_db: sa.Engine) -> None:
     with respx.mock(assert_all_called=False) as router:
         routes = mock_play(router)
         routes.robots.mock(return_value=httpx.Response(403))
-        run(migrated_sqlite, only=["play"])
+        run(migrated_db, only=["play"])
     assert routes.details.call_count == 0
-    assert _statuses(migrated_sqlite) == {("unavailable", 0, "robots_unreadable")}
+    assert _statuses(migrated_db) == {("unavailable", 0, "robots_unreadable")}
 
 
-def test_an_oversized_page_is_response_too_large(migrated_sqlite: sa.Engine) -> None:
+def test_an_oversized_page_is_response_too_large(migrated_db: sa.Engine) -> None:
     sources = make_plan().sources
     assert sources.play is not None
     assert sources.play.max_response_bytes == 8_000_000
@@ -303,13 +303,13 @@ def test_an_oversized_page_is_response_too_large(migrated_sqlite: sa.Engine) -> 
     plan = ForwardPlan(sources=sources.model_copy(update={"play": small_play}), apple_apps=APPS)
     with respx.mock() as router:
         mock_play(router, body=b"x" * 51)
-        run(migrated_sqlite, only=["play"], plan=plan)
-    assert _statuses(migrated_sqlite) == {("failed", 0, "response_too_large")}
-    assert count_observations(migrated_sqlite) == 0
+        run(migrated_db, only=["play"], plan=plan)
+    assert _statuses(migrated_db) == {("failed", 0, "response_too_large")}
+    assert count_observations(migrated_db) == 0
 
 
 def test_a_parser_exception_is_parse_error(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def explode(dom: str, app_id: str, url: str) -> dict[str, object]:
         raise ValueError("secret detail that must not reach the run log")
@@ -317,9 +317,9 @@ def test_a_parser_exception_is_parse_error(
     monkeypatch.setattr(play, "parse_dom", explode)
     with respx.mock() as router:
         mock_play(router)
-        run(migrated_sqlite, only=["play"])
-    assert _statuses(migrated_sqlite) == {("failed", 0, "parse_error")}
-    assert count_observations(migrated_sqlite) == 0
+        run(migrated_db, only=["play"])
+    assert _statuses(migrated_db) == {("failed", 0, "parse_error")}
+    assert count_observations(migrated_db) == 0
 
 
 @pytest.mark.parametrize(
@@ -344,32 +344,32 @@ def test_a_parser_exception_is_parse_error(
     ids=lambda d: ",".join(f"{k}={v!r}" for k, v in d.items()) or "empty",
 )
 def test_implausible_numbers_are_parse_error_and_write_nothing(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch, details: dict[str, object]
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch, details: dict[str, object]
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", lambda dom, app_id, url: dict(details))
     with respx.mock() as router:
         mock_play(router)
-        run(migrated_sqlite, only=["play"])
-    assert _statuses(migrated_sqlite) == {("failed", 0, "parse_error")}
-    assert count_observations(migrated_sqlite) == 0
+        run(migrated_db, only=["play"])
+    assert _statuses(migrated_db) == {("failed", 0, "parse_error")}
+    assert count_observations(migrated_db) == 0
 
 
 @pytest.mark.parametrize("score", [0, 0.0, 5, 5.0, 4.4251237])
 def test_the_edges_of_the_score_range_are_accepted_exactly(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch, score: float
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch, score: float
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", lambda dom, app_id, url: {"score": score, "ratings": 0})
     with respx.mock() as router:
         mock_play(router)
-        run(migrated_sqlite, only=["play"])
-    assert _statuses(migrated_sqlite) == {("ok", 2, None)}
-    (row, *_) = stored(migrated_sqlite)["play.score.in.dmart"]
+        run(migrated_db, only=["play"])
+    assert _statuses(migrated_db) == {("ok", 2, None)}
+    (row, *_) = stored(migrated_db)["play.score.in.dmart"]
     # Built from the number's text, no arithmetic; the store keeps six decimal places.
     assert row.value == Decimal(str(score)).quantize(Decimal("0.000001"))
 
 
 def test_a_page_that_fails_leaves_the_other_packages_untouched(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock() as router:
         routes = mock_play(router)
@@ -380,9 +380,9 @@ def test_a_page_that_fails_leaves_the_other_packages_untouched(
                 *[httpx.Response(200, content=PLAY_STUB_BODY) for _ in range(4)],
             ]
         )
-        results = run(migrated_sqlite, only=["play"])
+        results = run(migrated_db, only=["play"])
     assert [r.status for r in results] == ["ok", "failed", "ok", "ok", "ok", "ok"]
     assert results[1].error == "http_404"
-    data = stored(migrated_sqlite)
+    data = stored(migrated_db)
     assert len(data) == 10
     assert "play.score.com.application.zomato" not in data

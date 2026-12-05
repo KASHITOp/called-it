@@ -144,19 +144,19 @@ def test_every_request_carries_the_user_agent() -> None:
 
 
 @pytest.mark.parametrize("status", [301, 302, 307, 308])
-def test_a_redirect_is_never_followed(migrated_sqlite: sa.Engine, status: int) -> None:
+def test_a_redirect_is_never_followed(migrated_db: sa.Engine, status: int) -> None:
     with respx.mock(assert_all_called=False) as router:
         routes = mock_apple(router)
         routes.chart.mock(
             return_value=httpx.Response(status, headers={"Location": "https://elsewhere.example/"})
         )
         elsewhere = router.get("https://elsewhere.example/").mock(return_value=httpx.Response(200))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     chart = rows[("apple_rss", "*")]
     assert (chart.status, chart.rows_written, chart.error) == ("failed", 0, "redirect_refused")
     assert routes.chart.call_count == 1  # not retried
     assert elsewhere.call_count == 0
-    assert not [r for r in run_rows(migrated_sqlite) if r.source == "apple_rss" and r.rows_written]
+    assert not [r for r in run_rows(migrated_db) if r.source == "apple_rss" and r.rows_written]
 
 
 # --- Test 3: size cap --------------------------------------------------------------------------
@@ -182,13 +182,13 @@ def test_an_oversized_body_is_cut_off_without_reading_it_all() -> None:
     assert pulled <= cap // len(chunk) + 2  # stopped right after crossing the cap
 
 
-def test_an_oversized_chart_is_a_failed_run_with_zero_rows(migrated_sqlite: sa.Engine) -> None:
+def test_an_oversized_chart_is_a_failed_run_with_zero_rows(migrated_db: sa.Engine) -> None:
     big = b" " * (CONFIG.http.max_response_bytes + 1)
     with respx.mock() as router:
         mock_apple(router).chart.mock(return_value=httpx.Response(200, content=big))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert rows[("apple_rss", "*")].error == "response_too_large"
-    assert count_observations(migrated_sqlite) == 6  # only the lookup rows
+    assert count_observations(migrated_db) == 6  # only the lookup rows
 
 
 def test_a_body_exactly_at_the_cap_is_accepted() -> None:
@@ -200,7 +200,7 @@ def test_a_body_exactly_at_the_cap_is_accepted() -> None:
 # --- Test 4: receipt time ----------------------------------------------------------------------
 
 
-def test_available_at_is_never_before_the_response_finished(migrated_sqlite: sa.Engine) -> None:
+def test_available_at_is_never_before_the_response_finished(migrated_db: sa.Engine) -> None:
     clock = SteppingClock()
     finished: list = []
 
@@ -215,11 +215,11 @@ def test_available_at_is_never_before_the_response_finished(migrated_sqlite: sa.
         routes = mock_apple(router)
         routes.chart.mock(side_effect=respond(rss_bytes()))
         routes.lookup.mock(side_effect=respond(lookup_bytes()))
-        run(migrated_sqlite, clock=clock)
+        run(migrated_db, clock=clock)
     chart_arrival, lookup_arrival = finished
-    with migrated_sqlite.connect() as conn:
+    with migrated_db.connect() as conn:
         rows = list(conn.execute(sa.select(observations).order_by(observations.c.obs_id)))
-    runs = run_rows(migrated_sqlite)
+    runs = run_rows(migrated_db)
     for row in rows:
         arrival = lookup_arrival if row.source_ref.startswith("https://itunes") else chart_arrival
         assert row.available_at > arrival
@@ -232,16 +232,16 @@ def test_available_at_is_never_before_the_response_finished(migrated_sqlite: sa.
 
 
 def test_a_store_that_refuses_a_row_records_a_failed_run_and_nothing_else(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     # The ingest instant lands more than 30 minutes after receipt: the store refuses (back-dating).
     clock = SteppingClock(step=timedelta(minutes=20))
     with respx.mock() as router:
         mock_apple(router)
-        results = run(migrated_sqlite, clock=clock)
+        results = run(migrated_db, clock=clock)
     assert {r.error for r in results} == {"store_rejected"}
-    assert count_observations(migrated_sqlite) == 0
-    assert len(run_rows(migrated_sqlite)) == len(results)
+    assert count_observations(migrated_db) == 0
+    assert len(run_rows(migrated_db)) == len(results)
 
 
 # --- Test 7: static scan of the new package ----------------------------------------------------
@@ -276,12 +276,12 @@ def test_only_the_play_wrapper_may_import_the_play_library() -> None:
 
 
 def test_the_forward_sources_are_one_chart_request_and_one_batched_lookup(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     """D-14: fewer than one content request per app per day (robots files aside)."""
     with respx.mock() as router:
         routes = mock_apple(router)
-        run(migrated_sqlite)
+        run(migrated_db)
     assert routes.chart.call_count == 1
     assert routes.lookup.call_count == 1
     assert routes.rss_robots.call_count == 1

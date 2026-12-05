@@ -72,18 +72,18 @@ def test_the_careers_source_is_registered() -> None:
 
 
 def test_a_careers_run_writes_exactly_three_unavailable_rows_and_no_observation(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock(assert_all_called=False):
-        results = run(migrated_sqlite, only=["careers"])
+        results = run(migrated_db, only=["careers"])
     expected = [("careers", ticker, "unavailable", 0, code) for ticker, code in DECISIONS]
     assert [(r.source, r.subject, r.status, r.rows_written, r.error) for r in results] == expected
     stored_runs = [
-        (r.source, r.subject, r.status, r.rows_written, r.error) for r in run_rows(migrated_sqlite)
+        (r.source, r.subject, r.status, r.rows_written, r.error) for r in run_rows(migrated_db)
     ]
     assert stored_runs == expected
-    assert count_observations(migrated_sqlite) == 0
-    with migrated_sqlite.connect() as conn:
+    assert count_observations(migrated_db) == 0
+    with migrated_db.connect() as conn:
         assert conn.execute(sa.select(sa.func.count()).select_from(series)).scalar_one() == 0
         assert conn.execute(sa.select(sa.func.count()).select_from(observations)).scalar_one() == 0
 
@@ -104,12 +104,12 @@ def test_the_real_config_records_the_three_decisions() -> None:
 
 
 def test_a_careers_run_makes_no_request_at_all_not_even_for_robots(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock(assert_all_called=False) as router:  # no routes: any request would raise
-        run(migrated_sqlite, only=["careers"])
+        run(migrated_db, only=["careers"])
         assert len(router.calls) == 0
-    assert len(run_rows(migrated_sqlite)) == 3
+    assert len(run_rows(migrated_db)) == 3
 
 
 def test_careers_py_imports_no_network_library() -> None:

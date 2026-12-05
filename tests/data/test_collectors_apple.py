@@ -62,10 +62,10 @@ def lookup_rows(engine: sa.Engine) -> int:
 # --- Test 1: the batched lookup ----------------------------------------------------------
 
 
-def test_lookup_records_one_rating_count_per_app(migrated_sqlite: sa.Engine) -> None:
+def test_lookup_records_one_rating_count_per_app(migrated_db: sa.Engine) -> None:
     with respx.mock(assert_all_called=True) as router:
         routes = mock_apple(router)
-        results = run(migrated_sqlite)
+        results = run(migrated_db)
     assert routes.lookup.call_count == 1  # one batched request, fewer than one per app (D-14)
     request = routes.lookup.calls.last.request
     assert request.url.params["country"] == "in"
@@ -75,7 +75,7 @@ def test_lookup_records_one_rating_count_per_app(migrated_sqlite: sa.Engine) -> 
     for app_id in APP_IDS:
         assert rows[("apple_lookup", app_id)].status == "ok"
         assert rows[("apple_lookup", app_id)].rows_written == 1
-    data = keys_stored(migrated_sqlite)
+    data = keys_stored(migrated_db)
     for app_id, count in RATING_COUNTS.items():
         (row,) = data[f"apple.rating_count.in.{app_id}"]
         assert row.value == Decimal(count)
@@ -86,51 +86,51 @@ def test_lookup_records_one_rating_count_per_app(migrated_sqlite: sa.Engine) -> 
 
 
 def test_an_app_missing_from_the_lookup_is_a_not_found_row_and_no_observation(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     body = lookup_json()
     body["results"] = [r for r in body["results"] if r["trackId"] != 990574630]
     body["resultCount"] = len(body["results"])
     with respx.mock() as router:
         mock_apple(router).lookup.mock(return_value=httpx.Response(200, json=body))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     missing = rows[("apple_lookup", "990574630")]
     assert (missing.status, missing.rows_written, missing.error) == ("failed", 0, "not_found")
-    assert "apple.rating_count.in.990574630" not in keys_stored(migrated_sqlite)
+    assert "apple.rating_count.in.990574630" not in keys_stored(migrated_db)
     assert rows[("apple_lookup", "1121933197")].status == "ok"
 
 
-def test_a_result_without_a_rating_count_is_a_parse_error_row(migrated_sqlite: sa.Engine) -> None:
+def test_a_result_without_a_rating_count_is_a_parse_error_row(migrated_db: sa.Engine) -> None:
     body = lookup_json()
     del body["results"][0]["userRatingCount"]
     broken_id = str(body["results"][0]["trackId"])
     with respx.mock() as router:
         mock_apple(router).lookup.mock(return_value=httpx.Response(200, json=body))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     broken = rows[("apple_lookup", broken_id)]
     assert (broken.status, broken.rows_written, broken.error) == ("failed", 0, "parse_error")
-    assert f"apple.rating_count.in.{broken_id}" not in keys_stored(migrated_sqlite)
+    assert f"apple.rating_count.in.{broken_id}" not in keys_stored(migrated_db)
     assert sum(1 for (src, _), r in rows.items() if src == "apple_lookup" and r.status == "ok") == 5
 
 
 @pytest.mark.parametrize("bad_count", [None, -1, True, 1.5, "12"], ids=repr)
 def test_only_a_non_negative_integer_rating_count_is_accepted(
-    migrated_sqlite: sa.Engine, bad_count: object
+    migrated_db: sa.Engine, bad_count: object
 ) -> None:
     body = lookup_json()
     body["results"][0]["userRatingCount"] = bad_count
     broken_id = str(body["results"][0]["trackId"])
     with respx.mock() as router:
         mock_apple(router).lookup.mock(return_value=httpx.Response(200, json=body))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert rows[("apple_lookup", broken_id)].error == "parse_error"
-    assert lookup_rows(migrated_sqlite) == 5
+    assert lookup_rows(migrated_db) == 5
 
 
 # --- Test 2: retry policy -----------------------------------------------------------------
 
 
-def test_a_503_503_200_sequence_succeeds_on_the_third_attempt(migrated_sqlite: sa.Engine) -> None:
+def test_a_503_503_200_sequence_succeeds_on_the_third_attempt(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(
@@ -140,92 +140,92 @@ def test_a_503_503_200_sequence_succeeds_on_the_third_attempt(migrated_sqlite: s
                 httpx.Response(200, content=rss_bytes()),
             ]
         )
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert routes.chart.call_count == 3
     assert rows[("apple_rss", "*")].status == "ok"
-    assert chart_rows(migrated_sqlite) == 9
+    assert chart_rows(migrated_db) == 9
 
 
 def test_four_consecutive_503s_end_as_failed_with_zero_chart_rows(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(return_value=httpx.Response(503))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert routes.chart.call_count == 4  # the first attempt plus max_retries (3)
     chart = rows[("apple_rss", "*")]
     assert (chart.status, chart.rows_written, chart.error) == ("failed", 0, "http_503")
-    assert chart_rows(migrated_sqlite) == 0
-    assert lookup_rows(migrated_sqlite) == 6  # one source never blocks another
+    assert chart_rows(migrated_db) == 0
+    assert lookup_rows(migrated_db) == 6  # one source never blocks another
 
 
-def test_a_timeout_retries_then_ends_as_failed(migrated_sqlite: sa.Engine) -> None:
+def test_a_timeout_retries_then_ends_as_failed(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(side_effect=httpx.ReadTimeout("slow"))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert routes.chart.call_count == 4
     assert (rows[("apple_rss", "*")].status, rows[("apple_rss", "*")].error) == (
         "failed",
         "timeout",
     )
-    assert chart_rows(migrated_sqlite) == 0
+    assert chart_rows(migrated_db) == 0
 
 
-def test_a_connection_error_retries_then_ends_as_failed(migrated_sqlite: sa.Engine) -> None:
+def test_a_connection_error_retries_then_ends_as_failed(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(side_effect=httpx.ConnectError("down"))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert routes.chart.call_count == 4
     assert rows[("apple_rss", "*")].error == "network_error"
-    assert chart_rows(migrated_sqlite) == 0
+    assert chart_rows(migrated_db) == 0
 
 
 # --- Test 3: 4xx is never retried ----------------------------------------------------------
 
 
 @pytest.mark.parametrize("status", [403, 429, 404, 400])
-def test_a_4xx_is_requested_exactly_once(migrated_sqlite: sa.Engine, status: int) -> None:
+def test_a_4xx_is_requested_exactly_once(migrated_db: sa.Engine, status: int) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(return_value=httpx.Response(status))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     assert routes.chart.call_count == 1
     chart = rows[("apple_rss", "*")]
     assert (chart.status, chart.rows_written, chart.error) == ("failed", 0, f"http_{status}")
-    assert chart_rows(migrated_sqlite) == 0
+    assert chart_rows(migrated_db) == 0
 
 
 # --- Test 4: one source never blocks another ------------------------------------------------
 
 
-def test_a_failing_chart_does_not_stop_the_lookup(migrated_sqlite: sa.Engine) -> None:
+def test_a_failing_chart_does_not_stop_the_lookup(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.chart.mock(return_value=httpx.Response(403))
-        results = run(migrated_sqlite)
+        results = run(migrated_db)
     rows = by_key(results)
     assert rows[("apple_rss", "*")].status == "failed"
     assert all(rows[("apple_lookup", a)].status == "ok" for a in APP_IDS)
-    assert (chart_rows(migrated_sqlite), lookup_rows(migrated_sqlite)) == (0, 6)
+    assert (chart_rows(migrated_db), lookup_rows(migrated_db)) == (0, 6)
 
 
 def test_a_failing_lookup_writes_one_failed_row_per_configured_app(
-    migrated_sqlite: sa.Engine,
+    migrated_db: sa.Engine,
 ) -> None:
     with respx.mock() as router:
         routes = mock_apple(router)
         routes.lookup.mock(return_value=httpx.Response(503))
-        results = run(migrated_sqlite)
+        results = run(migrated_db)
     rows = by_key(results)
     assert routes.lookup.call_count == 4
     for app_id in APP_IDS:
         failed = rows[("apple_lookup", app_id)]
         assert (failed.status, failed.rows_written, failed.error) == ("failed", 0, "http_503")
     assert rows[("apple_rss", "*")].status == "ok"
-    assert (chart_rows(migrated_sqlite), lookup_rows(migrated_sqlite)) == (9, 0)
+    assert (chart_rows(migrated_db), lookup_rows(migrated_db)) == (9, 0)
 
 
 # --- Test 5: strict parsing of the chart -----------------------------------------------------
@@ -267,14 +267,14 @@ def _results(n: int) -> list[dict[str, str]]:
     ],
 )
 def test_a_malformed_chart_is_a_parse_error_with_zero_rows(
-    migrated_sqlite: sa.Engine, payload: bytes
+    migrated_db: sa.Engine, payload: bytes
 ) -> None:
     with respx.mock() as router:
         mock_apple(router).chart.mock(return_value=httpx.Response(200, content=payload))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     chart = rows[("apple_rss", "*")]
     assert (chart.status, chart.rows_written, chart.error) == ("failed", 0, "parse_error")
-    assert chart_rows(migrated_sqlite) == 0
+    assert chart_rows(migrated_db) == 0
 
 
 @pytest.mark.parametrize(
@@ -289,38 +289,38 @@ def test_a_malformed_chart_is_a_parse_error_with_zero_rows(
     ids=["not-json", "not-an-object", "results-not-a-list", "item-not-an-object", "count-mismatch"],
 )
 def test_a_malformed_lookup_fails_every_app_with_parse_error(
-    migrated_sqlite: sa.Engine, payload: bytes
+    migrated_db: sa.Engine, payload: bytes
 ) -> None:
     with respx.mock() as router:
         mock_apple(router).lookup.mock(return_value=httpx.Response(200, content=payload))
-        rows = by_key(run(migrated_sqlite))
+        rows = by_key(run(migrated_db))
     for app_id in APP_IDS:
         assert rows[("apple_lookup", app_id)].error == "parse_error"
-    assert lookup_rows(migrated_sqlite) == 0
+    assert lookup_rows(migrated_db) == 0
 
 
 # --- Test 7: a second run on the same IST day -------------------------------------------------
 
 
-def test_a_second_run_on_the_same_day_adds_later_vintage_rows(migrated_sqlite: sa.Engine) -> None:
+def test_a_second_run_on_the_same_day_adds_later_vintage_rows(migrated_db: sa.Engine) -> None:
     later = NOW + timedelta(hours=1)
     with respx.mock() as router:
         mock_apple(router)
-        run(migrated_sqlite, clock=fixed_clock(NOW))
-        run(migrated_sqlite, clock=fixed_clock(later))
-    assert count_observations(migrated_sqlite) == 2 * (9 + 6)  # no suppression, no overwrite
-    data = keys_stored(migrated_sqlite)
+        run(migrated_db, clock=fixed_clock(NOW))
+        run(migrated_db, clock=fixed_clock(later))
+    assert count_observations(migrated_db) == 2 * (9 + 6)  # no suppression, no overwrite
+    data = keys_stored(migrated_db)
     first, second = data[f"apple.top_free_in.rank.{next(iter(RANKS))}"]
     assert (first.available_at, second.available_at) == (NOW, later)
     assert first.period_date == second.period_date
-    assert len(run_rows(migrated_sqlite)) == 2 * 7
+    assert len(run_rows(migrated_db)) == 2 * 7
 
 
-def test_runs_lists_both_runs(migrated_sqlite: sa.Engine) -> None:
+def test_runs_lists_both_runs(migrated_db: sa.Engine) -> None:
     with respx.mock() as router:
         mock_apple(router)
-        run(migrated_sqlite, clock=fixed_clock(NOW))
-        run(migrated_sqlite, clock=fixed_clock(NOW + timedelta(hours=1)))
+        run(migrated_db, clock=fixed_clock(NOW))
+        run(migrated_db, clock=fixed_clock(NOW + timedelta(hours=1)))
     result = CliRunner().invoke(app, ["runs", "--source", "apple_rss"])
     assert result.exit_code == 0, result.output
     assert len([line for line in result.output.splitlines() if "apple_rss" in line]) == 2
@@ -331,14 +331,14 @@ def test_runs_lists_both_runs(migrated_sqlite: sa.Engine) -> None:
 # --- ordering of instants (Pitfall 3) ---------------------------------------------------------
 
 
-def test_instants_are_ordered_receipt_then_ingest_then_finish(migrated_sqlite: sa.Engine) -> None:
+def test_instants_are_ordered_receipt_then_ingest_then_finish(migrated_db: sa.Engine) -> None:
     clock = SteppingClock()
     with respx.mock() as router:
         mock_apple(router)
-        run(migrated_sqlite, clock=clock)
-    with migrated_sqlite.connect() as conn:
+        run(migrated_db, clock=clock)
+    with migrated_db.connect() as conn:
         obs = list(conn.execute(sa.select(observations)))
-    runs = run_rows(migrated_sqlite)
+    runs = run_rows(migrated_db)
     assert obs
     for row in obs:
         assert row.available_at <= row.ingested_at

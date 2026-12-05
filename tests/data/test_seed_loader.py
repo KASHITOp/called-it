@@ -132,7 +132,7 @@ def _count(engine: sa.Engine, table: sa.Table) -> int:
 
 
 def test_bad_file_lists_every_error_and_inserts_nothing(
-    migrated_sqlite: sa.Engine, tmp_path: Path
+    migrated_db: sa.Engine, tmp_path: Path
 ) -> None:
     path = write_csv(
         tmp_path / "bad.csv",
@@ -145,7 +145,7 @@ def test_bad_file_lists_every_error_and_inserts_nothing(
             dmart(ticker="RELIANCE", isin="INE002A01018"),
         ],
     )
-    report = load_seed(migrated_sqlite, path, RULES, get_settings(), now=NOW, dry_run=False)
+    report = load_seed(migrated_db, path, RULES, get_settings(), now=NOW, dry_run=False)
     found = [(e.row, e.column) for e in report.errors]
     assert found == [
         (2, "source_url"),
@@ -157,8 +157,8 @@ def test_bad_file_lists_every_error_and_inserts_nothing(
     ], [str(e) for e in report.errors]
     assert report.observations_inserted == 0
     assert report.rows_seen == 6
-    assert _count(migrated_sqlite, observations) == 0
-    assert _count(migrated_sqlite, reveal_events) == 0
+    assert _count(migrated_db, observations) == 0
+    assert _count(migrated_db, reveal_events) == 0
 
 
 def test_good_file_parses_cleanly(tmp_path: Path) -> None:
@@ -325,12 +325,12 @@ def test_trailing_blank_line_and_quoted_comma_in_notes(tmp_path: Path) -> None:
 # --- verification and environments (D-22, T-01-17) -------------------------------------
 
 
-def test_unverified_row_loads_in_dev(migrated_sqlite: sa.Engine, tmp_path: Path) -> None:
+def test_unverified_row_loads_in_dev(migrated_db: sa.Engine, tmp_path: Path) -> None:
     path = write_csv(tmp_path / "u.csv", [dmart(verified="N")])
-    report = load_seed(migrated_sqlite, path, RULES, get_settings(), now=NOW, dry_run=False)
+    report = load_seed(migrated_db, path, RULES, get_settings(), now=NOW, dry_run=False)
     assert report.errors == ()
     assert report.observations_inserted == 1
-    with migrated_sqlite.connect() as conn:
+    with migrated_db.connect() as conn:
         kind = conn.execute(sa.select(observations.c.source_kind)).scalar_one()
     assert kind == "seed_csv_unverified"
 

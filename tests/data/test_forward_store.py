@@ -68,20 +68,20 @@ def _values(engine: sa.Engine, as_of: datetime, mode: str) -> list[Decimal]:
 # --- Test 1: the tracer ----------------------------------------------------------------
 
 
-def test_forward_row_travels_writer_store_and_reader(migrated_sqlite: sa.Engine) -> None:
-    assert _write(migrated_sqlite, [FWD], T + timedelta(seconds=5)) == 1
+def test_forward_row_travels_writer_store_and_reader(migrated_db: sa.Engine) -> None:
+    assert _write(migrated_db, [FWD], T + timedelta(seconds=5)) == 1
     # Live: not known until it was both available and ingested.
-    assert _values(migrated_sqlite, T + timedelta(seconds=2), "live") == []
-    assert _values(migrated_sqlite, T + timedelta(seconds=10), "live") == [Decimal("12.000000")]
+    assert _values(migrated_db, T + timedelta(seconds=2), "live") == []
+    assert _values(migrated_db, T + timedelta(seconds=10), "live") == [Decimal("12.000000")]
     # Backtest: available_at < as_of is enough.
-    assert _values(migrated_sqlite, T + timedelta(seconds=1), "backtest") == [Decimal("12.000000")]
+    assert _values(migrated_db, T + timedelta(seconds=1), "backtest") == [Decimal("12.000000")]
     # Strictly before: not yet known, in either mode.
-    assert _values(migrated_sqlite, T, "backtest") == []
+    assert _values(migrated_db, T, "backtest") == []
 
 
-def test_forward_row_keeps_its_kind_and_basis(migrated_sqlite: sa.Engine) -> None:
-    _write(migrated_sqlite, [FWD], T + timedelta(seconds=5))
-    reader = PointInTimeReader(migrated_sqlite, T + timedelta(hours=1), "live")
+def test_forward_row_keeps_its_kind_and_basis(migrated_db: sa.Engine) -> None:
+    _write(migrated_db, [FWD], T + timedelta(seconds=5))
+    reader = PointInTimeReader(migrated_db, T + timedelta(hours=1), "live")
     (row,) = reader.series(KEY)
     assert row.source_kind == "forward_collected"
     assert row.availability_basis == COLLECTOR_FETCH_TIME
@@ -96,10 +96,10 @@ def test_forward_row_keeps_its_kind_and_basis(migrated_sqlite: sa.Engine) -> Non
     [timedelta(seconds=-1), timedelta(microseconds=-1), timedelta(hours=-6)],
     ids=["1s-early", "1us-early", "6h-early"],
 )
-def test_future_dated_forward_row_is_refused(migrated_sqlite: sa.Engine, lag: timedelta) -> None:
+def test_future_dated_forward_row_is_refused(migrated_db: sa.Engine, lag: timedelta) -> None:
     with pytest.raises(StoreError, match="future-dated"):
-        _write(migrated_sqlite, [FWD], T + lag)
-    assert _count(migrated_sqlite) == 0
+        _write(migrated_db, [FWD], T + lag)
+    assert _count(migrated_db) == 0
 
 
 @pytest.mark.parametrize(
@@ -107,27 +107,27 @@ def test_future_dated_forward_row_is_refused(migrated_sqlite: sa.Engine, lag: ti
     [FORWARD_MAX_INGEST_LAG + timedelta(microseconds=1), timedelta(hours=3), timedelta(days=2)],
     ids=["30min+1us", "3h", "2d"],
 )
-def test_back_dated_forward_row_is_refused(migrated_sqlite: sa.Engine, lag: timedelta) -> None:
+def test_back_dated_forward_row_is_refused(migrated_db: sa.Engine, lag: timedelta) -> None:
     with pytest.raises(StoreError, match="back-dated"):
-        _write(migrated_sqlite, [FWD], T + lag)
-    assert _count(migrated_sqlite) == 0
+        _write(migrated_db, [FWD], T + lag)
+    assert _count(migrated_db) == 0
 
 
 @pytest.mark.parametrize("lag", [timedelta(0), FORWARD_MAX_INGEST_LAG])
-def test_lag_bounds_are_inclusive(migrated_sqlite: sa.Engine, lag: timedelta) -> None:
-    assert _write(migrated_sqlite, [FWD], T + lag) == 1
+def test_lag_bounds_are_inclusive(migrated_db: sa.Engine, lag: timedelta) -> None:
+    assert _write(migrated_db, [FWD], T + lag) == 1
 
 
 def test_lag_bound_is_thirty_minutes() -> None:
     assert FORWARD_MAX_INGEST_LAG == timedelta(minutes=30)
 
 
-def test_one_bad_forward_row_writes_nothing(migrated_sqlite: sa.Engine) -> None:
+def test_one_bad_forward_row_writes_nothing(migrated_db: sa.Engine) -> None:
     good = FWD
     bad = replace(FWD, available_at=T - timedelta(hours=2), value=Decimal(13))
     with pytest.raises(StoreError, match="back-dated"):
-        _write(migrated_sqlite, [good, bad], T + timedelta(seconds=5))
-    assert _count(migrated_sqlite) == 0
+        _write(migrated_db, [good, bad], T + timedelta(seconds=5))
+    assert _count(migrated_db) == 0
 
 
 # --- Test 4: kind and basis go together ------------------------------------------------
@@ -144,13 +144,13 @@ def test_one_bad_forward_row_writes_nothing(migrated_sqlite: sa.Engine) -> None:
     ],
     ids=lambda c: next(iter(c)) + "=" + repr(next(iter(c.values()))),
 )
-def test_forward_kind_and_basis_must_agree(migrated_sqlite: sa.Engine, change: dict) -> None:
+def test_forward_kind_and_basis_must_agree(migrated_db: sa.Engine, change: dict) -> None:
     with pytest.raises(StoreError):
-        _write(migrated_sqlite, [replace(FWD, **change)], T + timedelta(seconds=5))
-    assert _count(migrated_sqlite) == 0
+        _write(migrated_db, [replace(FWD, **change)], T + timedelta(seconds=5))
+    assert _count(migrated_db) == 0
 
 
-def test_seed_row_cannot_use_the_fetch_time_basis(migrated_sqlite: sa.Engine) -> None:
+def test_seed_row_cannot_use_the_fetch_time_basis(migrated_db: sa.Engine) -> None:
     seed = replace(
         FWD,
         source_kind="seed_csv",
@@ -158,7 +158,7 @@ def test_seed_row_cannot_use_the_fetch_time_basis(migrated_sqlite: sa.Engine) ->
         vintage="first_reported",
     )
     with pytest.raises(StoreError, match="go together"):
-        _write(migrated_sqlite, [seed], T + timedelta(seconds=5))
+        _write(migrated_db, [seed], T + timedelta(seconds=5))
 
 
 # --- Test 5: events and the seed loader keep AVAILABILITY_BASES ------------------------
@@ -169,7 +169,7 @@ def test_availability_bases_are_unchanged() -> None:
     assert OBSERVATION_BASES == (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME)
 
 
-def test_reveal_event_cannot_use_the_fetch_time_basis(migrated_sqlite: sa.Engine) -> None:
+def test_reveal_event_cannot_use_the_fetch_time_basis(migrated_db: sa.Engine) -> None:
     event = RevealEventIn(
         ticker="DMART",
         fiscal_quarter="Q3FY27",
@@ -180,7 +180,7 @@ def test_reveal_event_cannot_use_the_fetch_time_basis(migrated_sqlite: sa.Engine
     )
     with (
         pytest.raises(StoreError, match="availability_basis must be one of"),
-        migrated_sqlite.begin() as conn,
+        migrated_db.begin() as conn,
     ):
         insert_reveal_events(conn, [event], T + timedelta(seconds=5))
 
@@ -218,18 +218,18 @@ def test_event_early_bound_still_refuses_unknown_basis() -> None:
 # --- Test 6: a rerun is a new row, never an overwrite ----------------------------------
 
 
-def test_same_day_rerun_is_a_new_row_and_the_reader_orders_it(migrated_sqlite: sa.Engine) -> None:
+def test_same_day_rerun_is_a_new_row_and_the_reader_orders_it(migrated_db: sa.Engine) -> None:
     later = replace(FWD, available_at=T + timedelta(hours=6), value=Decimal(9))
-    assert _write(migrated_sqlite, [FWD], T + timedelta(seconds=5)) == 1
-    assert _write(migrated_sqlite, [later], T + timedelta(hours=6, seconds=5)) == 1
-    assert _count(migrated_sqlite) == 2
+    assert _write(migrated_db, [FWD], T + timedelta(seconds=5)) == 1
+    assert _write(migrated_db, [later], T + timedelta(hours=6, seconds=5)) == 1
+    assert _count(migrated_db) == 2
     # Before the rerun was available, the first value stands; from then on, the later one.
-    assert _values(migrated_sqlite, T + timedelta(hours=5), "backtest") == [Decimal("12.000000")]
-    assert _values(migrated_sqlite, T + timedelta(hours=7), "backtest") == [Decimal("9.000000")]
-    assert _values(migrated_sqlite, T + timedelta(hours=7), "live") == [Decimal("9.000000")]
+    assert _values(migrated_db, T + timedelta(hours=5), "backtest") == [Decimal("12.000000")]
+    assert _values(migrated_db, T + timedelta(hours=7), "backtest") == [Decimal("9.000000")]
+    assert _values(migrated_db, T + timedelta(hours=7), "live") == [Decimal("9.000000")]
 
 
-def test_identical_forward_row_is_idempotent(migrated_sqlite: sa.Engine) -> None:
-    assert _write(migrated_sqlite, [FWD], T + timedelta(seconds=5)) == 1
-    assert _write(migrated_sqlite, [FWD], T + timedelta(seconds=9)) == 0
-    assert _count(migrated_sqlite) == 1
+def test_identical_forward_row_is_idempotent(migrated_db: sa.Engine) -> None:
+    assert _write(migrated_db, [FWD], T + timedelta(seconds=5)) == 1
+    assert _write(migrated_db, [FWD], T + timedelta(seconds=9)) == 0
+    assert _count(migrated_db) == 1

@@ -75,30 +75,30 @@ def at(when: datetime, **changes: object) -> ObservationIn:
 
 
 def test_row_at_exact_cutoff_is_excluded(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF)])
-    assert make_reader(migrated_sqlite, AS_OF).series(KEY) == ()
+    store(migrated_db, [at(AS_OF)])
+    assert make_reader(migrated_db, AS_OF).series(KEY) == ()
 
 
 def test_row_one_microsecond_before_cutoff_is_included(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF - ONE_US)])
-    rows = make_reader(migrated_sqlite, AS_OF).series(KEY)
+    store(migrated_db, [at(AS_OF - ONE_US)])
+    rows = make_reader(migrated_db, AS_OF).series(KEY)
     assert len(rows) == 1
     assert rows[0].available_at == AS_OF - ONE_US
 
 
 def test_ist_filing_after_midnight_boundary(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     filing = datetime(2027, 1, 2, 0, 15, tzinfo=IST)
     assert filing.astimezone(UTC) == datetime(2027, 1, 1, 18, 45, tzinfo=UTC)
-    store(migrated_sqlite, [at(filing, period_date=date(2026, 12, 31))], ingested_at=filing)
+    store(migrated_db, [at(filing, period_date=date(2026, 12, 31))], ingested_at=filing)
     cutoff = datetime(2027, 1, 1, 18, 45, 0, tzinfo=UTC)
-    assert make_reader(migrated_sqlite, cutoff).series(KEY) == ()
-    assert len(make_reader(migrated_sqlite, cutoff + timedelta(seconds=1)).series(KEY)) == 1
+    assert make_reader(migrated_db, cutoff).series(KEY) == ()
+    assert len(make_reader(migrated_db, cutoff + timedelta(seconds=1)).series(KEY)) == 1
 
 
 @pytest.mark.parametrize(
@@ -112,60 +112,58 @@ def test_ist_filing_after_midnight_boundary(
     ids=["naive", "ist-offset", "negative-offset", "string"],
 )
 def test_as_of_must_be_aware_utc(
-    migrated_sqlite: sa.Engine, as_of: object, make_reader: ReaderFactory
+    migrated_db: sa.Engine, as_of: object, make_reader: ReaderFactory
 ) -> None:
     with pytest.raises((TypeError, ValueError)):
-        make_reader(migrated_sqlite, as_of)  # type: ignore[arg-type]
+        make_reader(migrated_db, as_of)  # type: ignore[arg-type]
 
 
-def test_unknown_mode_is_refused(migrated_sqlite: sa.Engine, make_reader: ReaderFactory) -> None:
+def test_unknown_mode_is_refused(migrated_db: sa.Engine, make_reader: ReaderFactory) -> None:
     with pytest.raises(ValueError, match="mode"):
-        make_reader(migrated_sqlite, AS_OF, "lookahead")
+        make_reader(migrated_db, AS_OF, "lookahead")
 
 
 def test_empty_store_returns_empty_tuple(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    reader = make_reader(migrated_sqlite, AS_OF)
+    reader = make_reader(migrated_db, AS_OF)
     assert reader.series(KEY) == ()
     assert reader.series("rev.consolidated.NOBODY") == ()
     assert reader.reveal_events("DMART", "Q2FY27") == ()
 
 
 def test_series_with_nothing_before_as_of_returns_empty_tuple(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF + timedelta(days=1))])
-    assert make_reader(migrated_sqlite, AS_OF).series(KEY) == ()
+    store(migrated_db, [at(AS_OF + timedelta(days=1))])
+    assert make_reader(migrated_db, AS_OF).series(KEY) == ()
 
 
 # --- vintages (D-05) ----------------------------------------------------------------------
 
 
 def test_later_vintage_before_as_of_wins(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     v1 = at(AS_OF - timedelta(days=30))
     v2 = at(AS_OF - timedelta(days=5), value=Decimal("10750.00"), vintage="restated")
-    store(migrated_sqlite, [v2, v1])
-    rows = make_reader(migrated_sqlite, AS_OF).series(KEY)
+    store(migrated_db, [v2, v1])
+    rows = make_reader(migrated_db, AS_OF).series(KEY)
     assert [r.value for r in rows] == [Decimal("10750.000000")]
     assert rows[0].vintage == "restated"
 
 
-def test_vintage_after_as_of_is_ignored(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
-) -> None:
+def test_vintage_after_as_of_is_ignored(migrated_db: sa.Engine, make_reader: ReaderFactory) -> None:
     v1 = at(AS_OF - timedelta(days=30))
     v2 = at(AS_OF + timedelta(days=5), value=Decimal("10750.00"), vintage="restated")
-    store(migrated_sqlite, [v1, v2])
-    rows = make_reader(migrated_sqlite, AS_OF).series(KEY)
+    store(migrated_db, [v1, v2])
+    rows = make_reader(migrated_db, AS_OF).series(KEY)
     assert [r.value for r in rows] == [Decimal("10700.000000")]
     assert rows[0].vintage == "first_reported"
 
 
 def test_tied_available_at_with_different_values_is_refused_never_picked(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     when = AS_OF - timedelta(days=3)
     tied = [
@@ -173,90 +171,90 @@ def test_tied_available_at_with_different_values_is_refused_never_picked(
         at(when, value=Decimal("10702.00"), source_ref="https://example.invalid/b"),
         at(when, value=Decimal("10703.00"), source_ref="https://example.invalid/c"),
     ]
-    store(migrated_sqlite, tied)
+    store(migrated_db, tied)
     for _ in range(3):  # same answer however often it is asked, whatever the insertion order
         with pytest.raises(TiedVintageError) as excinfo:
-            make_reader(migrated_sqlite, AS_OF).series(KEY)
+            make_reader(migrated_db, AS_OF).series(KEY)
         assert excinfo.value.series_key == KEY
         assert excinfo.value.period_dates == (BASE.period_date,)
 
 
-def test_a_tie_in_backtest_mode_is_refused_too(migrated_sqlite: sa.Engine) -> None:
+def test_a_tie_in_backtest_mode_is_refused_too(migrated_db: sa.Engine) -> None:
     when = AS_OF - timedelta(days=3)
     store(
-        migrated_sqlite,
+        migrated_db,
         [
             at(when, value=Decimal("10701.00"), source_ref="https://example.invalid/a"),
             at(when, value=Decimal("10702.00"), source_ref="https://example.invalid/b"),
         ],
     )
-    reader = PointInTimeReader(migrated_sqlite, AS_OF, "backtest")
+    reader = PointInTimeReader(migrated_db, AS_OF, "backtest")
     with pytest.raises(TiedVintageError):
         reader.series(KEY)
 
 
 def test_a_tie_at_an_older_available_at_does_not_matter(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     old = AS_OF - timedelta(days=30)
     newest = AS_OF - timedelta(days=3)
     store(
-        migrated_sqlite,
+        migrated_db,
         [
             at(old, value=Decimal("10701.00"), source_ref="https://example.invalid/a"),
             at(old, value=Decimal("10702.00"), source_ref="https://example.invalid/b"),
             at(newest, value=Decimal("10750.00"), vintage="restated"),
         ],
     )
-    rows = make_reader(migrated_sqlite, AS_OF).series(KEY)
+    rows = make_reader(migrated_db, AS_OF).series(KEY)
     assert [r.value for r in rows] == [Decimal("10750.000000")]
 
 
 def test_equal_values_at_the_same_available_at_are_not_a_conflict(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     when = AS_OF - timedelta(days=3)
     store(
-        migrated_sqlite,
+        migrated_db,
         [
             at(when, value=Decimal("10701.00"), source_ref="https://example.invalid/a"),
             at(when, value=Decimal("10701.00"), source_ref="https://example.invalid/b"),
         ],
     )
-    reads = [make_reader(migrated_sqlite, AS_OF).series(KEY) for _ in range(3)]
+    reads = [make_reader(migrated_db, AS_OF).series(KEY) for _ in range(3)]
     assert reads[0] == reads[1] == reads[2]
     assert [r.value for r in reads[0]] == [Decimal("10701.000000")]
 
 
 def test_output_is_sorted_by_period_and_stable(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
     periods = [date(2026, 6, 30), date(2025, 12, 31), date(2026, 9, 30), date(2026, 3, 31)]
     store(
-        migrated_sqlite,
+        migrated_db,
         [at(AS_OF - timedelta(days=10 + i), period_date=p) for i, p in enumerate(periods)],
     )
-    first = make_reader(migrated_sqlite, AS_OF).series(KEY)
+    first = make_reader(migrated_db, AS_OF).series(KEY)
     assert [r.period_date for r in first] == sorted(periods)
-    assert make_reader(migrated_sqlite, AS_OF).series(KEY) == first
+    assert make_reader(migrated_db, AS_OF).series(KEY) == first
 
 
 # --- live mode ----------------------------------------------------------------------------
 
 
 def test_live_mode_excludes_rows_ingested_after_as_of(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF + ONE_US)
-    assert make_reader(migrated_sqlite, AS_OF, "live").series(KEY) == ()
-    assert len(make_reader(migrated_sqlite, AS_OF, "backtest").series(KEY)) == 1
+    store(migrated_db, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF + ONE_US)
+    assert make_reader(migrated_db, AS_OF, "live").series(KEY) == ()
+    assert len(make_reader(migrated_db, AS_OF, "backtest").series(KEY)) == 1
 
 
 def test_live_mode_includes_rows_ingested_exactly_at_as_of(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF)
-    assert len(make_reader(migrated_sqlite, AS_OF, "live").series(KEY)) == 1
+    store(migrated_db, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF)
+    assert len(make_reader(migrated_db, AS_OF, "live").series(KEY)) == 1
 
 
 # --- reveal events ------------------------------------------------------------------------
@@ -274,31 +272,31 @@ def _event(when: datetime, kind: str = "results") -> RevealEventIn:
 
 
 def test_reveal_events_use_the_same_strict_cutoff(
-    migrated_sqlite: sa.Engine, make_reader: ReaderFactory
+    migrated_db: sa.Engine, make_reader: ReaderFactory
 ) -> None:
-    with migrated_sqlite.begin() as conn:
+    with migrated_db.begin() as conn:
         insert_reveal_events(
             conn,
             [_event(AS_OF, "results"), _event(AS_OF - timedelta(seconds=1), "business_update")],
             INGESTED,
         )
-    events = make_reader(migrated_sqlite, AS_OF).reveal_events("DMART", "Q2FY27")
+    events = make_reader(migrated_db, AS_OF).reveal_events("DMART", "Q2FY27")
     assert [e.event_kind for e in events] == ["business_update"]
-    assert make_reader(migrated_sqlite, AS_OF).reveal_events("DMART", "Q3FY27") == ()
+    assert make_reader(migrated_db, AS_OF).reveal_events("DMART", "Q3FY27") == ()
 
 
 # --- the post-condition -------------------------------------------------------------------
 
 
 def test_postcondition_catches_a_leaky_filter(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     leaked = at(AS_OF + timedelta(days=1), period_date=date(2026, 12, 31))
-    store(migrated_sqlite, [at(AS_OF - timedelta(days=30)), leaked])
-    with migrated_sqlite.begin() as conn:
+    store(migrated_db, [at(AS_OF - timedelta(days=30)), leaked])
+    with migrated_db.begin() as conn:
         insert_reveal_events(conn, [_event(AS_OF)], INGESTED)
     monkeypatch.setattr(PointInTimeReader, "_row_filter", lambda self, table: sa.true())
-    reader = PointInTimeReader(migrated_sqlite, AS_OF, "backtest")
+    reader = PointInTimeReader(migrated_db, AS_OF, "backtest")
     with pytest.raises(LeakageError, match=observation_content_hash(leaked)):
         reader.series(KEY)
     with pytest.raises(LeakageError):
@@ -306,16 +304,16 @@ def test_postcondition_catches_a_leaky_filter(
 
 
 def test_postcondition_catches_live_ingestion_leak(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    store(migrated_sqlite, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF + ONE_US)
+    store(migrated_db, [at(AS_OF - timedelta(days=30))], ingested_at=AS_OF + ONE_US)
     monkeypatch.setattr(
         PointInTimeReader,
         "_row_filter",
         lambda self, table: table.c.available_at < self.as_of,
     )
     with pytest.raises(LeakageError):
-        PointInTimeReader(migrated_sqlite, AS_OF, "live").series(KEY)
+        PointInTimeReader(migrated_db, AS_OF, "live").series(KEY)
 
 
 def test_leakage_error_is_an_assertion_error() -> None:
