@@ -922,14 +922,14 @@ def test_a_persisting_problem_keeps_its_fingerprint_while_its_hour_count_changes
 
 
 def test_a_mocked_healthy_run_writes_exactly_the_pairs_expected_runs_returns(
-    migrated_sqlite: sa.Engine, monkeypatch: pytest.MonkeyPatch
+    migrated_db: sa.Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(play, "parse_dom", fake_parse_dom)
     plan = make_plan()
     with respx.mock(assert_all_called=True) as router:
         mock_apple(router)
         mock_play(router)
-        results = run(migrated_sqlite, only=["apple", "play", "careers"], plan=plan)
+        results = run(migrated_db, only=["apple", "play", "careers"], plan=plan)
     written = [(r.source, r.subject) for r in results]
     assert len(written) == len(set(written)) == 16
     assert set(written) == set(expected_runs(plan))

@@ -513,7 +513,7 @@ def test_snapshot_changes_with_as_of_and_values() -> None:
 KEY = "rev.consolidated.DMART"
 
 
-def test_latest_vintage_before_as_of(migrated_sqlite: sa.Engine) -> None:
+def test_latest_vintage_before_as_of(migrated_db: sa.Engine) -> None:
     window = _window()
     original = {q: Decimal(10000 + 100 * i) for i, q in enumerate(window)}
     available = datetime(2026, 1, 1, 0, 0, 0, tzinfo=UTC)
@@ -537,7 +537,7 @@ def test_latest_vintage_before_as_of(migrated_sqlite: sa.Engine) -> None:
         available_at=datetime(2026, 11, 20, 0, 0, 0, tzinfo=UTC),
         vintage="restated",
     )
-    with migrated_sqlite.begin() as conn:
+    with migrated_db.begin() as conn:
         ensure_series(
             conn, KEY, "seed_csv", "revenue", "DMART", "inr_crore", "quarterly", "manual_seed"
         )
@@ -551,8 +551,8 @@ def test_latest_vintage_before_as_of(migrated_sqlite: sa.Engine) -> None:
         prior = sum((values[q] for q in window[:4]), Decimal(0))
         return (values[sqly] * (recent / prior)).quantize(Decimal("0.01"))
 
-    before = PointInTimeReader(migrated_sqlite, datetime(2026, 11, 15, tzinfo=UTC), "live")
-    after = PointInTimeReader(migrated_sqlite, datetime(2026, 11, 28, tzinfo=UTC), "live")
+    before = PointInTimeReader(migrated_db, datetime(2026, 11, 15, tzinfo=UTC), "live")
+    after = PointInTimeReader(migrated_db, datetime(2026, 11, 28, tzinfo=UTC), "live")
     assert _ok(compute_baseline(company, TARGET, before, [])).point == point_for(original)
     assert _ok(compute_baseline(company, TARGET, after, [])).point == point_for(
         {**original, sqly: original[sqly] + 50}

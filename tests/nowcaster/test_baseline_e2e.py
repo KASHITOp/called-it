@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 import time_machine
+from calledit_data.db.schema import metadata
 from nowcaster.cli import app
 from typer.testing import CliRunner
 
@@ -44,9 +45,13 @@ def _blocks(output: str) -> dict[str, dict[str, str]]:
 
 
 def _row_counts(engine: sa.Engine) -> dict[str, int]:
+    # Core selects go through the engine's schema translation; raw SQL and the inspector would
+    # read the public schema on Postgres. Every data table of the store is in the metadata.
     with engine.connect() as conn:
-        tables = sa.inspect(conn).get_table_names()
-        return {t: conn.exec_driver_sql(f'SELECT COUNT(*) FROM "{t}"').scalar_one() for t in tables}
+        return {
+            t.name: conn.execute(sa.select(sa.func.count()).select_from(t)).scalar_one()
+            for t in metadata.sorted_tables
+        }
 
 
 def _load_fixture(runner: CliRunner) -> None:
@@ -63,12 +68,12 @@ def _baseline(runner: CliRunner) -> str:
 
 
 def test_dmart_ttm_baseline_matches_hand_computation(
-    migrated_sqlite: sa.Engine, runner: CliRunner
+    migrated_db: sa.Engine, runner: CliRunner
 ) -> None:
     _load_fixture(runner)
-    before = _row_counts(migrated_sqlite)
+    before = _row_counts(migrated_db)
     out = _baseline(runner)
-    assert _row_counts(migrated_sqlite) == before  # read-only: nothing written anywhere
+    assert _row_counts(migrated_db) == before  # read-only: nothing written anywhere
 
     # Fixture DMART revenue (INR crore): Q3FY25..Q2FY26 = 10000, 10100, 10200, 10300 (prior);
     # Q3FY26..Q2FY27 = 10400, 10500, 10600, 10700 (recent). SQLY = Q3FY26 = 10400.
@@ -91,7 +96,7 @@ def test_dmart_ttm_baseline_matches_hand_computation(
     assert len(dmart["snapshot_sha256"]) == 64
 
 
-def test_eternal_and_titan_blocks(migrated_sqlite: sa.Engine, runner: CliRunner) -> None:
+def test_eternal_and_titan_blocks(migrated_db: sa.Engine, runner: CliRunner) -> None:
     _load_fixture(runner)
     blocks = _blocks(_baseline(runner))
     assert set(blocks) == {"DMART", "ETERNAL", "TITAN"}
@@ -114,7 +119,7 @@ def test_eternal_and_titan_blocks(migrated_sqlite: sa.Engine, runner: CliRunner)
 
 
 def test_snapshot_hash_is_deterministic_across_runs(
-    migrated_sqlite: sa.Engine, runner: CliRunner
+    migrated_db: sa.Engine, runner: CliRunner
 ) -> None:
     _load_fixture(runner)
     first = _blocks(_baseline(runner))
@@ -125,7 +130,7 @@ def test_snapshot_hash_is_deterministic_across_runs(
 
 
 def test_empty_store_refuses_every_company_and_exits_zero(
-    migrated_sqlite: sa.Engine, runner: CliRunner
+    migrated_db: sa.Engine, runner: CliRunner
 ) -> None:
     out = _baseline(runner)
     assert out.count("REFUSED missing_seed_quarter") == 3
