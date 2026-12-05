@@ -14,10 +14,13 @@ Checks:
      ``URL-ENCODED-PASSWORD``. A bare mention of a Supabase domain in prose is not a finding.
   4. The real host, user and password from the local ``.env`` appear in no tracked file and
      nowhere in history. They are checked in memory; only a yes/no finding is printed.
-  5. The current branch is ``main``.
+  5. The checked-out branch is the branch being scanned. With no ``--branch`` that is the
+     current branch (a feature branch is allowed; a detached HEAD is not). Pass ``--branch main``
+     to insist on main.
   3c. When origin/<branch> exists, the credential-text scan of history covers only the commits
-     not yet published (earlier ones are already public and were reviewed); file names and the
-     real secret are still checked over the full history.
+     not yet published (earlier ones are already public and were reviewed). A branch with no
+     origin/<branch> yet falls back to its merge-base with origin/main, so only its own commits
+     are text-scanned. File names and the real secret are still checked over the full history.
   6. The whole scan, including check 4, is repeated on a fresh clone of the branch (with the
      real secret taken from the working copy's ``.env``), so what is pushed is what is checked.
      Run by ``.githooks/pre-push`` before every push.
@@ -177,12 +180,23 @@ def scan(
 
 
 def pushed_base(repo: Path, branch: str) -> str | None:
-    """The commit already published as origin/<branch>, if any (text scan covers only newer ones).
+    """The commit already published, if any (text scan covers only newer ones).
 
-    The full history is still checked for forbidden file names and for the real secret.
+    That is origin/<branch>; for a branch not yet on origin it is the merge-base with origin/main
+    (main's history is already public and reviewed). A merge-base is an ancestor of the branch, so
+    it also exists in a fresh single-branch clone. The full history is still checked for forbidden
+    file names and for the real secret.
     """
     done = _git(repo, "rev-parse", "--verify", "-q", f"origin/{branch}", check=False)
-    return done.stdout.decode().strip() or None
+    published = done.stdout.decode().strip()
+    if published or branch == "main":
+        return published or None
+    base = _git(repo, "merge-base", "origin/main", branch, check=False)
+    return base.stdout.decode().strip() if base.returncode == 0 else None
+
+
+def current_branch(repo: Path) -> str:
+    return _git(repo, "rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
 
 
 def scan_fresh_clone(repo: Path, branch: str = "main") -> list[str]:
@@ -206,8 +220,14 @@ def scan_fresh_clone(repo: Path, branch: str = "main") -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
-    parser.add_argument("--branch", default="main")
+    parser.add_argument("--branch", default=None, help="default: the current branch")
     args = parser.parse_args(argv)
+    if args.branch is None:
+        args.branch = current_branch(args.repo)
+        if args.branch == "HEAD":
+            print("FINDING: detached HEAD: check out a branch before pushing")
+            print("preflight: 1 finding(s); do not push")
+            return 1
     findings = scan(
         args.repo, args.branch, since=pushed_base(args.repo, args.branch)
     ) + scan_fresh_clone(args.repo, args.branch)
