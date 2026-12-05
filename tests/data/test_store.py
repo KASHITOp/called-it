@@ -194,7 +194,7 @@ def test_restatement_adds_row_and_keeps_original(migrated_db: sa.Engine) -> None
     after = _raw_rows(migrated_db, "observations")
     assert len(after) == 2
     assert after[0] == original[0]  # byte-identical first-reported row
-    assert after[1][3] == "10750.000000"
+    assert str(after[1][3]) == "10750.000000"  # text on SQLite, Decimal on Postgres
 
 
 def test_two_vintages_with_different_available_at_are_both_stored(
