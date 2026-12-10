@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: The Record Runs Itself
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-11-28T23:46:57.175Z"
-last_activity: 2026-11-29
-last_activity_desc: Phase 02 execution started
+stopped_at: "02-14 awaiting human sign-off"
+last_updated: "2026-12-11T00:00:00.000Z"
+last_activity: 2026-12-11
+last_activity_desc: 02-14 evidence and go-live checklist written; awaiting human sign-off
 state_head: 21de27f2968d8a507e7362e8b2537b0092a0399b
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 27
-  completed_plans: 13
+  completed_plans: 26
   percent: 17
 ---
 
@@ -28,9 +28,9 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 ## Current Position
 
 Phase: 02 (The Record Runs Itself) — EXECUTING
-Plan: 2 of 14
-Status: Ready to execute
-Last activity: 2026-11-29 — Phase 02 execution started
+Plan: 14 of 14 (02-01..02-13 complete)
+Status: 02-14 AWAITING HUMAN SIGN-OFF — evidence in .planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md, steps in docs/GO-LIVE-CHECKLIST.md. LOCKS_ENABLED is unset and must only be set by the owner.
+Last activity: 2026-12-11 — lock-path leakage gap closed; 02-14 offline rehearsal, evidence and checklist
 
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 

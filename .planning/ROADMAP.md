@@ -142,7 +142,7 @@ Plans:
 - [ ] 02-13-PLAN.md — Convert the remaining DB-backed tests to `migrated_db`, batched by directory, under a capped portability-fix budget with a checkpoint escalation
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 02-14-PLAN.md — Scratch-ledger rehearsal, concurrency proof, scheduled caller-path proof (A4), and the human-signed LOCKS_ENABLED go-live
+- [ ] 02-14-PLAN.md — Scratch-ledger rehearsal, concurrency proof, scheduled caller-path proof (A4), and the human-signed LOCKS_ENABLED go-live (AWAITING HUMAN SIGN-OFF, evidence: 02-14-EVIDENCE.md)
 
 ### Phase 3: Real Signals & Honest Backtest
 **Goal**: GST and Google Trends history is collected with honest availability timestamps and turned into a small, horizon-matched, scale-free feature set. A walk-forward backtest measures the baseline's pseudo-real-time accuracy and keeps the results apart from the live record. Target ~10 Dec 2026, so the model can be frozen by mid-December.

@@ -243,3 +243,40 @@ occupy a slot ahead of a pending final lock, which is the one thing that queue m
 commit that push at the same moment are reconciled by `scripts/git_push_retry.py`: it rebases onto
 the upstream branch and, when the only conflict is an `.ots` proof, keeps the upstream copy; any
 other conflict, above all in `ledger.jsonl`, aborts and fails loudly.
+
+## Every scheduled lock firing from go-live to the Q3 FY27 reveals
+
+Times are the cron times. GitHub may start a scheduled run late (see the observed delays below);
+`locked_at` is always the real time of the lock. Each row needs `LOCKS_ENABLED=true` to do
+anything; while it is unset every row is a clean skip.
+
+| Fires (UTC) | Fires (IST) | Workflow and company |
+|---|---|---|
+| Tue 15 Dec 2026 06:00 | Tue 15 Dec 11:30 | lock.yml weekly (cron `0 6 * * 2`), all three |
+| Tue 22 Dec 2026 06:00 | Tue 22 Dec 11:30 | lock.yml weekly, all three |
+| Mon 28 Dec 2026 17:47 | Mon 28 Dec 23:17 | final-lock-a DMART |
+| Tue 29 Dec 2026 06:00 | Tue 29 Dec 11:30 | lock.yml weekly, all three |
+| Tue 29 Dec 2026 12:17 | Tue 29 Dec 17:47 | final-lock-b DMART |
+| Tue 29 Dec 2026 17:47 | Tue 29 Dec 23:17 | final-lock-a TITAN |
+| Wed 30 Dec 2026 12:17 | Wed 30 Dec 17:47 | final-lock-b TITAN |
+| Sun 3 Jan 2027 17:47 | Sun 3 Jan 23:17 | final-lock-a ETERNAL |
+| Mon 4 Jan 2027 12:17 | Mon 4 Jan 17:47 | final-lock-b ETERNAL |
+| Tue 5 Jan 2027 06:00 | Tue 5 Jan 11:30 | lock.yml weekly: ETERNAL only; DMART and TITAN are past their earliest plausible reveal and reported SKIPPED (`--skip-expired`) |
+
+The weekly cron fires every Tuesday after that too; once every company is past its reveal window a
+weekly run locks nothing and exits 0. The final-lock crons are fixed-date and skip cleanly in any
+other year.
+
+### Observed scheduler delays (recorded 2026-12-11)
+
+| Workflow | Cron due (UTC) | Run created (UTC) | Delay | Run |
+|---|---|---|---|---|
+| lock.yml (schedule, skipped: switch off) | Tue 1 Dec 06:00 | Wed 2 Dec 00:38 | about 18h38m | 46780634540 |
+| lock.yml (schedule, skipped: switch off) | Tue 8 Dec 06:00 | Tue 8 Dec 17:23 | about 11h23m | 48117639822 |
+| watchdog.yml | 10 Dec 04:23 | 10 Dec 19:57 | about 15h34m | 48634190512 |
+
+Trigger A of each company leads its 48-hour deadline by 24h43m and trigger B by 6h13m. A delay of
+the size observed would make B land after the deadline (still before the reveal, so the lock is
+valid, but outside the 48-hour margin). Trigger A would still be inside it. Watch the
+28 Dec A run; if it has not started within a few hours, dispatch the final lock by hand (manual
+fallback above).
