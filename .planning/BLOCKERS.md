@@ -1,0 +1,23 @@
+# Blockers (unattended run of 2026-12-11)
+
+Items the run could not finish without the owner. Nothing here blocks the live record as it
+stands: `LOCKS_ENABLED` is unset and the ledger is unchanged.
+
+## B-01. 02-14 GitHub-side rehearsal (owner action)
+The queue storm through a temporary scratch dispatch caller, the lock plus upgrade pair, and the
+real schedule-to-workflow_call path (assumption A4) need temporary workflow files on `main` and
+dispatches. The run made no dispatch (RUN-LOG D5). Evidence of what is proven:
+`.planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md`.
+
+## B-02. Watchdog email receipt (owner confirmation)
+Only the owner can confirm the failure email of 2026-11-30 arrived.
+
+## B-03. Scheduler delays vs trigger B margin (owner decision)
+Scheduled runs started 11h23m to 18h38m late; trigger B has 6h13m before its 48h deadline.
+See `docs/OPERATIONS.md` "Observed scheduler delays" and `docs/GO-LIVE-CHECKLIST.md` step 1.4.
+
+## B-04. Revenue history too short for a real backtest (owner data work)
+The verified revenue seed has 8 quarters per company. The baseline (and the backtest built on it)
+needs 8 earlier quarters for every quarter it predicts, so no historical quarter can be scored on
+real data. Extending `data/seed/quarterly_revenue.csv` with older first-reported quarters from the
+filings (verified = Y by the owner) is needed before the Phase 3 backtest says anything real.
