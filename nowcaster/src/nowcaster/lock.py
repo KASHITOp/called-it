@@ -40,7 +40,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
@@ -70,6 +70,12 @@ from nowcaster.rules import RulesError, current_run_id, latest_rules_record, sta
 from nowcaster.universe import Company, Universe, UniverseError, load_universe
 
 LockKind = Literal["dispatch", "weekly", "final"]
+
+#: Builds the point-in-time reader the baseline reads through: ``(engine, as_of, mode)``.
+#: Production always uses ``PointInTimeReader`` itself. The parameter exists only so the
+#: leakage suite can run the real lock path through a deliberately leaky subclass
+#: (``--reader=leaky-*``); it receives the lock instant and cannot change it.
+ReaderFactory = Callable[[sa.Engine, datetime, str], PointInTimeReader]
 _GIT_SHA_RE = re.compile(r"[0-9a-f]{40}")
 
 
@@ -250,6 +256,7 @@ def _execute(
     report: LockReport,
     tickers: Sequence[str] | None = None,
     skip_expired: bool = False,
+    reader_factory: ReaderFactory = PointInTimeReader,
 ) -> None:
     live = settings.calledit_env == "live"
     if live:
@@ -337,7 +344,7 @@ def _execute(
         for company in lockable:
             ticker = company.ticker
             epr = earliest_plausible_reveal(quarter, company.reveal_offset_days)
-            reader = PointInTimeReader(engine, now, "live")
+            reader = reader_factory(engine, now, "live")
             outcome = compute_baseline(company, quarter, reader, universe.breaks_for(ticker))
             if isinstance(outcome, BaselineResult):
                 appended = append_record(
@@ -399,18 +406,21 @@ def run_lock(
     now: datetime,
     tickers: Sequence[str] | None = None,
     skip_expired: bool = False,
+    reader_factory: ReaderFactory = PointInTimeReader,
 ) -> LockReport:
     """Lock every enabled company for ``quarter`` at ``now`` (the one and only lock instant).
 
     ``tickers`` narrows the run to those enabled companies; ``skip_expired`` turns the
     past-the-reveal-window refusal into a reported skip (see the module docstring).
+    ``reader_factory`` is for the leakage suite only (see ``ReaderFactory``); the default is the
+    production reader and no CLI option or setting reaches it.
     """
     _check_now(now)
     if kind not in LOCK_KINDS:
         raise ValueError(f"kind must be one of {', '.join(LOCK_KINDS)}")
     report = LockReport(exit_code=EXIT_ENV)
     try:
-        _execute(settings, quarter, kind, now, report, tickers, skip_expired)
+        _execute(settings, quarter, kind, now, report, tickers, skip_expired, reader_factory)
     except LockRefused as exc:
         report.exit_code = exc.exit_code
         report.message = str(exc)
