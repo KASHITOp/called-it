@@ -23,7 +23,7 @@ from calledit_data.calendar.reveal import (
     earliest_plausible_reveal,
     reveal_calendar,
 )
-from calledit_data.calendar.tz import to_ist
+from calledit_data.calendar.tz import date_start_ist_utc, ist_date, to_ist
 from calledit_data.collectors.forward import (
     ForwardPlan,
     RunResult,
@@ -44,7 +44,7 @@ from calledit_data.db.settings import (
     get_settings,
     require_live_write_context,
 )
-from calledit_data.pit.reader import PointInTimeReader
+from calledit_data.pit.reader import Mode, PointInTimeReader
 from calledit_data.seed.loader import (
     CANONICAL_SEED_PATH,
     SeedCompanyRules,
@@ -64,7 +64,8 @@ from nowcaster.baseline import (
 )
 from nowcaster.clock import now_utc
 from nowcaster.exit_codes import EXIT_CODE_HELP, EXIT_ENV, EXIT_PARTIAL
-from nowcaster.ledger.canonical import CanonicalError, format_money, format_ts
+from nowcaster.features import FEATURE_SCHEME, MISSING, build_features
+from nowcaster.ledger.canonical import CanonicalError, format_money, format_ratio, format_ts
 from nowcaster.ledger.chain import ForkError, RecordError
 from nowcaster.ledger.export import ExportError, export_ledger
 from nowcaster.ledger.head import HeadError, read_head_line, write_head_bytes
@@ -391,6 +392,91 @@ def baseline(
         if engine is not None:
             engine.dispose()
     typer.echo(f"universe_sha256: {loaded.universe_sha256}")
+
+
+class FeatureModeOption(StrEnum):
+    backtest = "backtest"
+    live = "live"
+
+
+_AS_OF_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _parse_as_of(text: str) -> datetime:
+    """``YYYY-MM-DD`` (00:00:00 IST of that date) or an ISO-8601 instant with an offset, as UTC.
+
+    A naive instant or one with a sub-second part raises ``ValueError``.
+    """
+    if _AS_OF_DATE.fullmatch(text):
+        return date_start_ist_utc(date.fromisoformat(text))
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("--as-of needs a UTC offset (naive instants are refused)")
+    if parsed.microsecond != 0:
+        raise ValueError("--as-of must be a whole second")
+    return parsed.astimezone(UTC)
+
+
+@app.command("features")
+def features(
+    ticker: Annotated[str, typer.Option("--ticker", help="An enabled company, e.g. DMART.")],
+    as_of: Annotated[
+        str,
+        typer.Option(
+            "--as-of",
+            help="YYYY-MM-DD (00:00 IST of that date) or an ISO-8601 instant with an offset.",
+        ),
+    ],
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Fiscal quarter (default: the one containing as_of)."),
+    ] = None,
+    mode: Annotated[
+        FeatureModeOption,
+        typer.Option("--mode", help="backtest: available_at < as_of; live: also ingested_at."),
+    ] = FeatureModeOption.backtest,
+) -> None:
+    """Print the point-in-time features of one company-quarter (read-only; never locks)."""
+    try:
+        instant = _parse_as_of(as_of)
+        fq = (
+            FiscalQuarter.containing(ist_date(instant))
+            if quarter is None
+            else FiscalQuarter.parse(quarter)
+        )
+    except ValueError as exc:
+        typer.echo(f"features: refused: {exc}", err=True)
+        raise typer.Exit(2) from None
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "features")
+    company = next((c for c in loaded.enabled() if c.ticker == ticker), None)
+    if company is None:
+        typer.echo("features: refused: unknown or disabled ticker", err=True)
+        raise typer.Exit(2)
+    engine, _ = _open_store(settings)
+    if engine is None:
+        typer.echo("features: no store to read (nothing was created)", err=True)
+        raise typer.Exit(1)
+    try:
+        reader = PointInTimeReader(engine, instant, cast(Mode, mode.value))
+        row = build_features(company, fq, reader, loaded.breaks_for(company.ticker))
+    except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
+        typer.echo(f"features: failed reading observations ({type(exc).__name__})", err=True)
+        raise typer.Exit(1) from None
+    finally:
+        engine.dispose()
+    ist = to_ist(instant).strftime("%Y-%m-%d %H:%M:%S IST")
+    typer.echo(f"scheme: {FEATURE_SCHEME}")
+    typer.echo(f"ticker: {row.ticker}")
+    typer.echo(f"quarter: {fq.label} ({fq.start.isoformat()}..{fq.end.isoformat()})")
+    typer.echo(f"as_of: {format_ts(instant)} ({ist})")
+    typer.echo(f"mode: {row.mode}")
+    for item in row.values:
+        value = MISSING if item.value is None else format_ratio(item.value)
+        ids = "|".join(str(i) for i in item.obs_ids) if item.obs_ids else "none"
+        typer.echo(f"{item.name} value={value} obs={ids} note={item.note}")
+    typer.echo(f"max_input_available_at: {_ts_or_none(row.max_input_available_at)}")
+    typer.echo(f"features_sha256: {row.sha256}")
 
 
 class LockKindOption(StrEnum):
