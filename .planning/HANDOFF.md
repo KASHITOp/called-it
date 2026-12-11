@@ -28,3 +28,18 @@
 
 ## Invariants
 `ledger/` unchanged (seq 0-3, head 5ce23711...ef7ed2); LOCKS_ENABLED unset.
+
+## Stage 1/2 push (status block 3)
+- `main` pushed to 95eab09 (preflight clean). CI run 48781328920: all four jobs success
+  (SQLite suite and web tests, Postgres 17 service suite, OTS import, standalone verifier).
+- Local gate: SQLite only, 1695 passed, 370 skipped (RUN-LOG D9: Supabase DNS flaky locally).
+
+## Stage 3 progress (status block 4, interim; branch `phase-3`, not pushed)
+- 03-CONTEXT (PROVISIONAL), 03-RESEARCH, five plans: 07564db.
+- 03-05 GST 2.0 DRAFT: 28b8f7a, summary 9ced8bb.
+- 03-01 GST and Trends collectors (SYNTHETIC-proven only, layout unverified B-05): merged f180fdf;
+  tests/data + tests/leakage 647 passed, 254 skipped (SQLite).
+- 03-02 feature builder: IN PROGRESS in worktree `.claude/worktrees/agent-ad60cc888b7f10fad`
+  (tracer committed db19ea5; uncommitted features.py and tests). Stopped by the usage limit
+  (resets 03:20 IST); the executor is resumed from where it stopped.
+- 03-03 backtest harness, 03-04 ridge + report: not started.
