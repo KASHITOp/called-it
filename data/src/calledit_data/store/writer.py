@@ -22,6 +22,9 @@ overwritten and nothing is suppressed.
 GST file vintages (Phase 3, P-03): a row with ``source_kind`` ``gst_statistics_xlsx`` must carry
 basis ``rule:date_eod_ist``, so its ``available_at`` is always a publication-day late bound
 ``D 23:59:59 IST`` (the basis validator enforces the shape).
+
+Manual Trends exports (Phase 3, P-05): ``source_kind`` ``trends_csv_export`` and basis
+``export_time`` go together, in both directions, like the forward pairing.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ import sqlalchemy as sa
 from calledit_data.calendar.reveal import (
     AVAILABILITY_BASES,
     COLLECTOR_FETCH_TIME,
+    EXPORT_TIME,
     OBSERVATION_BASES,
     event_early_bound,
 )
@@ -45,7 +49,14 @@ from calledit_data.db.schema import observations, reveal_events, series
 VINTAGES = ("first_reported", "restated")
 FORWARD_COLLECTED = "forward_collected"
 GST_STATISTICS_XLSX = "gst_statistics_xlsx"
-SOURCE_KINDS = ("seed_csv", "seed_csv_unverified", FORWARD_COLLECTED, GST_STATISTICS_XLSX)
+TRENDS_CSV_EXPORT = "trends_csv_export"
+SOURCE_KINDS = (
+    "seed_csv",
+    "seed_csv_unverified",
+    FORWARD_COLLECTED,
+    GST_STATISTICS_XLSX,
+    TRENDS_CSV_EXPORT,
+)
 _RULE_EOD = "rule:date_eod_ist"
 EVENT_KINDS = ("business_update", "results")
 
@@ -144,6 +155,11 @@ def _check_observation(row: ObservationIn) -> tuple[ObservationIn, Decimal]:
     if is_forward != (row.availability_basis == COLLECTOR_FETCH_TIME):
         raise StoreError(
             f"source_kind {FORWARD_COLLECTED} and availability_basis {COLLECTOR_FETCH_TIME} "
+            "go together: neither is valid without the other"
+        )
+    if (row.source_kind == TRENDS_CSV_EXPORT) != (row.availability_basis == EXPORT_TIME):
+        raise StoreError(
+            f"source_kind {TRENDS_CSV_EXPORT} and availability_basis {EXPORT_TIME} "
             "go together: neither is valid without the other"
         )
     if is_forward and row.vintage != "first_reported":
@@ -354,6 +370,7 @@ __all__ = [
     "FORWARD_MAX_INGEST_LAG",
     "GST_STATISTICS_XLSX",
     "SOURCE_KINDS",
+    "TRENDS_CSV_EXPORT",
     "VINTAGES",
     "ObservationIn",
     "RevealEventIn",

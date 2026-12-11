@@ -33,6 +33,7 @@ from calledit_data.collectors.forward import (
 )
 from calledit_data.collectors.gst import GstFileResult, run_gst
 from calledit_data.collectors.sources import SourcesConfig, SourcesError, load_sources
+from calledit_data.collectors.trends import TrendsFileResult, load_trends
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
 from calledit_data.db.schema import collector_runs, predictions
@@ -601,18 +602,35 @@ def collect(
             help="gst: a first report of month M is available at M+1-01 23:59:59 IST.",
         ),
     ] = False,
+    seed_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--seed-dir",
+            help="trends: the folder with manifest.toml and the CSV exports "
+            "[default: data/seed/trends].",
+        ),
+    ] = None,
 ) -> None:
     """Collect a signal and append it, with one run-log row per subject or file.
 
-    ``--forward`` fetches the forward-only signals; ``gst`` fetches the GSTN state-wise workbooks.
+    ``--forward`` fetches the forward-only signals; ``gst`` fetches the GSTN state-wise workbooks;
+    ``trends`` loads the manual Google Trends exports listed in the seed manifest (no network).
     """
     mode = _check_collect_args(
         kind,
         forward,
-        {"--source": bool(source), "--from-dir": from_dir is not None, "--backfill": backfill},
+        {
+            "--source": bool(source),
+            "--from-dir": from_dir is not None,
+            "--backfill": backfill,
+            "--seed-dir": seed_dir is not None,
+        },
     )
     if mode == "gst":
         _collect_gst(sources, from_dir, backfill)
+        return
+    if mode == "trends":
+        _collect_trends(seed_dir or Path("data/seed/trends"))
         return
     _collect_forward(source, sources)
 
@@ -670,6 +688,54 @@ def _gst_line(result: GstFileResult) -> str:
         f"gst {result.file} {result.status} rows={result.rows_written} "
         f"sha256={result.sha256 or 'none'} error={result.error or 'none'}"
     )
+
+
+def _trends_line(result: TrendsFileResult) -> str:
+    return (
+        f"trends {result.file} {result.status} rows={result.rows_written} gaps={result.gaps} "
+        f"sha256={result.sha256 or 'none'} error={result.error or 'none'}"
+    )
+
+
+def _collect_trends(seed_dir: Path) -> None:
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "collect")
+    terms = tuple(dict.fromkeys(t for c in loaded.enabled() for t in c.trends_terms))
+    try:
+        require_live_write_context(settings)
+    except LiveContextError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    github_run_id, code_git_sha = _github_run_meta()
+    engine = None
+    results: list[TrendsFileResult] = []
+
+    def show(result: TrendsFileResult) -> None:
+        results.append(result)
+        typer.echo(_trends_line(result))
+        if result.hint is not None:
+            typer.echo(f"  hint: {result.hint}")
+
+    try:
+        engine = make_engine(settings)
+        load_trends(
+            engine,
+            seed_dir,
+            terms,
+            now_utc,
+            on_result=show,
+            github_run_id=github_run_id,
+            code_git_sha=code_git_sha,
+        )
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"collect: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if not results:
+        typer.echo("trends: no exports in the manifest")
+    if any(result.status == "failed" for result in results):
+        raise typer.Exit(EXIT_PARTIAL)
 
 
 def _collect_gst(sources: Path, from_dir: Path | None, backfill: bool) -> None:
