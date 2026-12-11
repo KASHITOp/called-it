@@ -21,3 +21,8 @@ The verified revenue seed has 8 quarters per company. The baseline (and the back
 needs 8 earlier quarters for every quarter it predicts, so no historical quarter can be scored on
 real data. Extending `data/seed/quarterly_revenue.csv` with older first-reported quarters from the
 filings (verified = Y by the owner) is needed before the Phase 3 backtest says anything real.
+
+## B-05. GST workbook layout unverified (owner action)
+No `.xlsx` was downloaded in the unattended run (RUN-LOG D7). Before any GST number is trusted,
+download `statewise_GST_collection_2026-27.xlsx` from https://www.gst.gov.in/download/gststatistics
+into `data/seed/gst/` and run the GST parser test against it (branch `phase-3`).
