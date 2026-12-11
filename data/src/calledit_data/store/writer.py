@@ -18,6 +18,10 @@ claiming a future one. Reveal events and seed CSV rows can never use that basis:
 ``AVAILABILITY_BASES``. A same-day rerun with a new value is a new row (its ``available_at`` and
 value change the content hash); the reader's latest-vintage rule orders it, nothing is
 overwritten and nothing is suppressed.
+
+GST file vintages (Phase 3, P-03): a row with ``source_kind`` ``gst_statistics_xlsx`` must carry
+basis ``rule:date_eod_ist``, so its ``available_at`` is always a publication-day late bound
+``D 23:59:59 IST`` (the basis validator enforces the shape).
 """
 
 from __future__ import annotations
@@ -40,7 +44,9 @@ from calledit_data.db.schema import observations, reveal_events, series
 
 VINTAGES = ("first_reported", "restated")
 FORWARD_COLLECTED = "forward_collected"
-SOURCE_KINDS = ("seed_csv", "seed_csv_unverified", FORWARD_COLLECTED)
+GST_STATISTICS_XLSX = "gst_statistics_xlsx"
+SOURCE_KINDS = ("seed_csv", "seed_csv_unverified", FORWARD_COLLECTED, GST_STATISTICS_XLSX)
+_RULE_EOD = "rule:date_eod_ist"
 EVENT_KINDS = ("business_update", "results")
 
 # A forward row's ingested_at may trail its available_at (the fetch time) by at most this long.
@@ -142,6 +148,10 @@ def _check_observation(row: ObservationIn) -> tuple[ObservationIn, Decimal]:
         )
     if is_forward and row.vintage != "first_reported":
         raise StoreError("a forward-collected observation must have vintage first_reported")
+    if row.source_kind == GST_STATISTICS_XLSX and row.availability_basis != _RULE_EOD:
+        raise StoreError(
+            f"source_kind {GST_STATISTICS_XLSX} requires availability_basis {_RULE_EOD}"
+        )
     return row, row.value.quantize(_VALUE_QUANTUM)
 
 
@@ -342,6 +352,7 @@ __all__ = [
     "EVENT_KINDS",
     "FORWARD_COLLECTED",
     "FORWARD_MAX_INGEST_LAG",
+    "GST_STATISTICS_XLSX",
     "SOURCE_KINDS",
     "VINTAGES",
     "ObservationIn",

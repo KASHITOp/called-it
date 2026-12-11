@@ -31,6 +31,7 @@ from calledit_data.collectors.forward import (
     run_forward,
     source_names,
 )
+from calledit_data.collectors.gst import GstFileResult, run_gst
 from calledit_data.collectors.sources import SourcesConfig, SourcesError, load_sources
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
@@ -539,8 +540,43 @@ def _run_line(result: RunResult) -> str:
     )
 
 
+COLLECT_KINDS = ("gst", "trends")
+
+
+def _refuse_collect(message: str, code: int = 2) -> typer.Exit:
+    typer.echo(f"collect: refused: {message}", err=True)
+    return typer.Exit(code)
+
+
+def _check_collect_args(kind: str | None, forward: bool, given: dict[str, bool]) -> str:
+    """The collection mode (``forward``, ``gst`` or ``trends``), or exit 2 with a fixed message."""
+    if kind is not None and kind not in COLLECT_KINDS:
+        raise _refuse_collect(f"unknown KIND; known kinds: {', '.join(COLLECT_KINDS)}")
+    if forward and kind is not None:
+        raise _refuse_collect("--forward does not take a KIND")
+    if kind is None and not forward:
+        raise _refuse_collect(f"pass --forward or a KIND ({', '.join(COLLECT_KINDS)})")
+    mode = "forward" if kind is None else kind
+    allowed = {
+        "forward": {"--source"},
+        "gst": {"--from-dir", "--backfill"},
+        "trends": {"--seed-dir"},
+    }
+    for option, present in given.items():
+        if present and option not in allowed[mode]:
+            raise _refuse_collect(f"{option} does not apply to {mode}")
+    return mode
+
+
 @app.command("collect", epilog=COLLECT_EXIT_HELP)
 def collect(
+    kind: Annotated[
+        str | None,
+        typer.Argument(
+            metavar="KIND",
+            help="gst or trends (file-based signals); omit it and pass --forward instead.",
+        ),
+    ] = None,
     forward: Annotated[
         bool, typer.Option("--forward", help="Collect the forward-only signals now.")
     ] = False,
@@ -551,35 +587,55 @@ def collect(
     sources: Annotated[
         Path, typer.Option("--sources", help="Collector configuration (unhashed).")
     ] = Path("config/sources.toml"),
+    from_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--from-dir",
+            help="gst: read the workbooks listed in DIR/MANIFEST.toml instead of fetching them.",
+        ),
+    ] = None,
+    backfill: Annotated[
+        bool,
+        typer.Option(
+            "--backfill",
+            help="gst: a first report of month M is available at M+1-01 23:59:59 IST.",
+        ),
+    ] = False,
 ) -> None:
-    """Fetch the forward-only signals and append them, with one run-log row per subject."""
-    if not forward:
-        typer.echo("collect: refused: pass --forward (the only collection mode)", err=True)
-        raise typer.Exit(2)
+    """Collect a signal and append it, with one run-log row per subject or file.
+
+    ``--forward`` fetches the forward-only signals; ``gst`` fetches the GSTN state-wise workbooks.
+    """
+    mode = _check_collect_args(
+        kind,
+        forward,
+        {"--source": bool(source), "--from-dir": from_dir is not None, "--backfill": backfill},
+    )
+    if mode == "gst":
+        _collect_gst(sources, from_dir, backfill)
+        return
+    _collect_forward(source, sources)
+
+
+def _collect_forward(source: list[str] | None, sources: Path) -> None:
     known = source_names()
     unknown = [name for name in source or [] if name not in known]
     if unknown:
-        typer.echo(f"collect: refused: unknown source; known sources: {', '.join(known)}", err=True)
-        raise typer.Exit(2)
+        raise _refuse_collect(f"unknown source; known sources: {', '.join(known)}")
     settings = _settings_or_exit()
     loaded = _universe_or_exit(settings, "collect")
     try:
         config = load_sources(sources)
     except SourcesError as exc:
-        typer.echo(f"collect: refused: {exc}", err=True)
-        raise typer.Exit(1) from None
+        raise _refuse_collect(str(exc), 1) from None
     enabled = loaded.enabled()
     plan = _forward_plan(config, enabled)
     if not plan.tickers() <= {c.ticker for c in enabled}:
-        typer.echo(
-            "collect: refused: the sources config names a company that is not enabled", err=True
-        )
-        raise typer.Exit(2)
+        raise _refuse_collect("the sources config names a company that is not enabled")
     try:
         require_live_write_context(settings)
     except LiveContextError as exc:
-        typer.echo(f"collect: refused: {exc}", err=True)
-        raise typer.Exit(1) from None
+        raise _refuse_collect(str(exc), 1) from None
     github_run_id, code_git_sha = _github_run_meta()
     engine = None
     results: list[RunResult] = []
@@ -595,6 +651,55 @@ def collect(
             plan,
             now_utc,
             only=source or None,
+            on_result=show,
+            github_run_id=github_run_id,
+            code_git_sha=code_git_sha,
+        )
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"collect: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if any(result.status == "failed" for result in results):
+        raise typer.Exit(EXIT_PARTIAL)
+
+
+def _gst_line(result: GstFileResult) -> str:
+    return (
+        f"gst {result.file} {result.status} rows={result.rows_written} "
+        f"sha256={result.sha256 or 'none'} error={result.error or 'none'}"
+    )
+
+
+def _collect_gst(sources: Path, from_dir: Path | None, backfill: bool) -> None:
+    settings = _settings_or_exit()
+    try:
+        config = load_sources(sources)
+    except SourcesError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    if config.gst is None:
+        raise _refuse_collect("the sources config has no [gst] section", 1)
+    try:
+        require_live_write_context(settings)
+    except LiveContextError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    github_run_id, code_git_sha = _github_run_meta()
+    engine = None
+    results: list[GstFileResult] = []
+
+    def show(result: GstFileResult) -> None:
+        results.append(result)
+        typer.echo(_gst_line(result))
+
+    try:
+        engine = make_engine(settings)
+        run_gst(
+            engine,
+            config,
+            now_utc,
+            backfill=backfill,
+            from_dir=from_dir,
             on_result=show,
             github_run_id=github_run_id,
             code_git_sha=code_git_sha,
