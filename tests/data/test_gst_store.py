@@ -418,3 +418,16 @@ def test_bad_argument_combinations_exit_2(args: list[str], message: str) -> None
     result = invoke(args)
     assert result.exit_code == 2
     assert message in result.output
+
+
+def test_an_empty_seed_manifest_prints_no_files_and_exits_0(
+    migrated_db: sa.Engine, tmp_path: Path
+) -> None:
+    seed = tmp_path / "gst-seed"
+    seed.mkdir()
+    write_seed(seed, [])
+    result = collect_gst("--from-dir", str(seed), "--backfill")
+    assert result.exit_code == 0, result.output
+    assert "gst: no files in the manifest" in result.output
+    assert stored(migrated_db) == []
+    assert run_rows(migrated_db) == []

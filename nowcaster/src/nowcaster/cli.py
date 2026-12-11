@@ -776,6 +776,8 @@ def _collect_gst(sources: Path, from_dir: Path | None, backfill: bool) -> None:
     finally:
         if engine is not None:
             engine.dispose()
+    if not results:
+        typer.echo("gst: no files in the manifest")
     if any(result.status == "failed" for result in results):
         raise typer.Exit(EXIT_PARTIAL)
 
