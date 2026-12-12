@@ -77,3 +77,57 @@ Open PROVISIONAL decisions (03-CONTEXT.md P-01..P-14) plus executor choices:
 - P-13 real seed gives zero folds (8 quarters/company); harness proven on SYNTHETIC only.
 - P-14 GST 2.0 flag-not-adjust, draft only; GST layout `gst-statewise-1` unverified (B-05).
 - RUN-LOG D10: openpyxl 3.1.5 / scikit-learn 1.9.1 approved from CLAUDE.md stack.
+
+## Stage 3 final (status block 6, 2026-12-13; branch `phase-3`, pushed; draft PR, DO NOT MERGE)
+- Draft PR: https://github.com/KASHITOp/called-it/pull/2 (opened only to run CI; RUN-LOG D12).
+- Merges on `phase-3`: f180fdf (03-01), 5a9203b (03-02), 477adae (03-03), 3016d5d (03-04);
+  03-05 at 28b8f7a/9ced8bb; 03-DATA-GAP.md 9195be7, c0d1e10.
+- CI run 49024632092 on d7262f4 (pull_request): all four jobs success.
+  - SQLite suite and web tests: 1869 passed, 461 skipped.
+  - Postgres 17 service suite: 2329 passed, 1 skipped (the LOCKS_ENABLED go-live gate in
+    tests/scripts; **0 skips in tests/leakage**, so every Postgres leakage variant ran).
+  - Baseline on `main` (run 48781328920, 95eab09): SQLite 1702 passed / 370 skipped; Postgres 2071
+    passed / 1 skipped. Leakage suite collected: 182 on `main` (Stage 1, clean exit 0 with
+    Postgres) -> 197 on `phase-3` (+15: feature invariance, backtest training rows, clock scan).
+- Leakage suite on `phase-3`, local SQLite (`TEST_DATABASE_URL=`):
+
+  | Reader | Result | Exit |
+  |---|---|---|
+  | default | 167 passed | 0 |
+  | leaky-le | 14 failed | 1 |
+  | leaky-nofilter | 21 failed | 1 |
+  | leaky-period | 20 failed | 1 |
+  | leaky-ingested | 7 failed | 1 |
+
+- Backtest headline (`reports/backtest-phase3.md`): **Real seed: 0 folds per company. Ridge is NOT
+  evaluated on real data.** All 24 real targets skipped `missing_seed_quarter`. SYNTHETIC harness
+  validation only: 37 graded, 29 skipped, 0 leakage violations, alpha 100 in every fold; neutral
+  head-to-head count only, no win claim. Trends contributes nothing to any fold; backfilled GST
+  is not point-in-time (03-DATA-GAP.md).
+- Ridge is not wired into lock.py or any workflow (isolation test: importing nowcaster.lock and
+  nowcaster.cli leaves sklearn and nowcaster.ridge unloaded).
+
+## Stage 4 (status block 7)
+- STATE.md and ROADMAP.md on `phase-3` (cc903a6): Phase 3 built, awaiting owner review.
+  `main`'s STATE still reads 02-14 AWAITING HUMAN SIGN-OFF.
+- `/gsd-progress`: current phase 02 (02-14 awaiting sign-off); Phase 3 executed on a branch,
+  not complete in the roadmap sense (criteria met only on SYNTHETIC inputs).
+
+### Open PROVISIONAL decisions (owner review)
+03-CONTEXT P-01..P-14 (summary in status block 5), plus: Eternal exclusion of straddling pairs
+Q2FY26..Q3FY27; COVID quarters excluded via a future dated break; GST history unusable
+point-in-time before the collector's first live fetch; RUN-LOG D6-D12.
+
+### Needs the owner
+1. 02-14 sign-off and the GitHub-side rehearsal (B-01, B-02), the trigger-B delay risk (B-03),
+   then LOCKS_ENABLED per docs/GO-LIVE-CHECKLIST.md (still unset).
+2. Phase 3 review: CONTEXT decisions, then whether any of `phase-3` goes to `main`.
+3. Seed extension: 22 verified quarters (03-DATA-GAP.md, B-04).
+4. One real GSTN workbook to check the parser (B-05), and whether to start live GST collection.
+5. GST 2.0: freeze `docs/amendments/DRAFT-gst2.md` as a dated amendment + rules record, or not.
+6. Drop scratch schema `calledit_test_01ce6869951d` on Supabase if it exists (RUN-LOG D9).
+7. Agent worktrees under `.claude/worktrees/` can be removed once the branches are no longer needed.
+
+## Invariants (checked 2026-12-13)
+`ledger/` unchanged since 4a9553e (seq 0-3, head 5ce23711...ef7ed2); PREREGISTRATION.md and
+config/universe.toml unchanged; LOCKS_ENABLED unset; nothing from `phase-3` merged to `main`.
