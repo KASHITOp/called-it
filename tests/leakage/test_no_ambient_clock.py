@@ -3,9 +3,9 @@
 1. No module under ``data/src`` or ``nowcaster/src`` may read the wall clock, except
    ``nowcaster/src/nowcaster/clock.py``. Time is always passed in explicitly, so every "as of"
    in the system is a visible argument.
-2. ``baseline.py``, ``splits.py`` and ``features.py`` read data only through
-   ``PointInTimeReader``: they import neither ``sqlalchemy`` nor ``calledit_data.db`` (nor the
-   store writer), and nothing under ``data/src`` may import ``nowcaster`` (the data layer
+2. ``baseline.py``, ``splits.py``, ``features.py``, ``backtest.py`` and ``grading.py`` read
+   data only through ``PointInTimeReader`` (``grading.py`` reads no data at all): they import
+   neither ``sqlalchemy`` nor ``calledit_data.db`` (nor the store writer), and nothing under ``data/src`` may import ``nowcaster`` (the data layer
    never depends on the model layer).
 
 Both scanners walk the ``ast`` and match on node structure, so docstrings, comments and string
@@ -38,7 +38,8 @@ AMBIENT_CLOCK = frozenset(
     }
 )
 
-# Modules baseline.py, splits.py and features.py must not import (the PointInTimeReader is the only door).
+# Modules the model-facing files (baseline.py, splits.py, features.py, backtest.py, grading.py)
+# must not import: the PointInTimeReader is the only door.
 READ_PATH_BYPASS = ("sqlalchemy", "calledit_data.db", "calledit_data.store", "sqlite3", "psycopg")
 
 
@@ -119,6 +120,8 @@ def test_source_trees_are_found() -> None:
     assert (NOWCASTER_SRC / "nowcaster" / "baseline.py") in files
     assert (NOWCASTER_SRC / "nowcaster" / "splits.py") in files
     assert (NOWCASTER_SRC / "nowcaster" / "features.py") in files
+    assert (NOWCASTER_SRC / "nowcaster" / "backtest.py") in files
+    assert (NOWCASTER_SRC / "nowcaster" / "grading.py") in files
 
 
 def test_no_module_reads_the_wall_clock_except_clock_py() -> None:
@@ -136,7 +139,16 @@ def test_clock_py_is_the_one_place_that_reads_the_clock() -> None:
     assert ambient_clock_uses(CLOCK_MODULE.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("module", ["baseline.py", "splits.py", "features.py"])
+@pytest.mark.parametrize(
+    "module",
+    [
+        "baseline.py",
+        "splits.py",
+        "features.py",
+        "backtest.py",
+        "grading.py",
+    ],
+)
 def test_model_facing_modules_do_not_bypass_the_reader(module: str) -> None:
     source = (NOWCASTER_SRC / "nowcaster" / module).read_text(encoding="utf-8")
     assert imports_matching(source, READ_PATH_BYPASS) == []
