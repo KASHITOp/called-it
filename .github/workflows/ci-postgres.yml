@@ -10,7 +10,7 @@ name: ci-postgres
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase-3]
   pull_request:
   workflow_dispatch:
 
