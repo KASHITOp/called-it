@@ -4,9 +4,9 @@ current_phase: 02
 current_phase_name: The Record Runs Itself
 status: executing
 stopped_at: "02-14 awaiting human sign-off"
-last_updated: "2026-12-11T00:00:00.000Z"
-last_activity: 2026-12-11
-last_activity_desc: 02-14 evidence and go-live checklist written; awaiting human sign-off
+last_updated: "2026-12-13T00:00:00.000Z"
+last_activity: 2026-12-13
+last_activity_desc: 02-14 awaiting human sign-off; Phase 3 built on branch phase-3, awaiting owner review
 state_head: 21de27f2968d8a507e7362e8b2537b0092a0399b
 progress:
   total_phases: 6
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 Phase: 02 (The Record Runs Itself) — EXECUTING
 Plan: 14 of 14 (02-01..02-13 complete)
 Status: 02-14 AWAITING HUMAN SIGN-OFF — evidence in .planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md, steps in docs/GO-LIVE-CHECKLIST.md. LOCKS_ENABLED is unset and must only be set by the owner.
-Last activity: 2026-12-11 — lock-path leakage gap closed; 02-14 offline rehearsal, evidence and checklist
+Last activity: 2026-12-13 — Phase 3 plans 03-01..03-05 executed on branch `phase-3` (draft PR, do not merge); all decisions PROVISIONAL; real seed gives 0 backtest folds (03-DATA-GAP.md)
 
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 

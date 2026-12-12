@@ -32,7 +32,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: First Baseline-Only Lock** - Critical path. Scaffold, point-in-time store, leakage guard, seed revenue, baseline and ledger, ending in a hash-locked, git- and OTS-witnessed Q3 FY27 call by 1 Dec 2026
 - [ ] **Phase 2: The Record Runs Itself** - Daily forward collectors, weekly locks, a ledger verifier, a redundant final lock and CI, all running unattended on GitHub Actions
-- [ ] **Phase 3: Real Signals & Honest Backtest** - GST and Trends history with honest availability, a 5-8 feature builder, and a walk-forward baseline backtest kept apart from the live record
+- [ ] **Phase 3: Real Signals & Honest Backtest** - GST and Trends history with honest availability, a 5-8 feature builder, and a walk-forward baseline backtest kept apart from the live record (BUILT on branch `phase-3`, AWAITING OWNER REVIEW; not on main)
 - [ ] **Phase 4: Main Model Joins the Ledger** - Frozen, versioned ridge with 80% intervals, locked weekly by mid-December, graded by the published rules, and reported against the baseline whichever wins
 - [ ] **Phase 5: The Broadsheet Goes Live** - Read-only API, static export and the salmon-pink broadsheet on Vercel before ~20 Dec, refreshed automatically by cron
 - [ ] **Phase 6: Results Day, Explanations & Handover** - Convergence chart, what-the-model-saw and what-moved-it panels, results-day stamps, a one-command pipeline and an honest README
@@ -155,7 +155,13 @@ Plans:
   3. **Features.** `uv run nowcast features --ticker DMART --as-of 2026-12-01` prints 5-8 scale-free features (Trends YoY change, GST national YoY, GST key-state YoY, seasonality, break flags) with the IDs of the source rows behind each value. A test proves training rows are built at the same offset before reveal as live locks.
   4. **Backtest.** `uv run nowcast backtest` prints an expanding-window walk-forward table of MAPE and directional accuracy for the baseline, per company and overall. Quarters whose comparison straddles the Eternal break are flagged and excluded. Results are stored labelled BACKTEST, and a test proves no BACKTEST row can ever enter the `predictions` ledger.
   5. **GST 2.0 treatment decided and frozen.** After inspecting the downloaded GSTN files (component definitions, cess exclusion, restated Sep/Oct 2025 bases), the GST 2.0 treatment is written down with its reasoning, committed, and its SHA-256 appended to the ledger as a rules record. This happens before the first model lock (~15 Dec 2026), and the GST features in criterion 3 use exactly that frozen treatment.
-**Plans**: TBD
+**Plans**: 5 plans, executed on branch `phase-3` only (owner instruction 2026-12-11: nothing merges to main)
+- [x] 03-01: GST and Trends collectors (SYNTHETIC-proven; GST layout unverified, BLOCKERS B-05)
+- [x] 03-02: point-in-time feature builder + LEAK-05 invariance
+- [x] 03-03: walk-forward backtest harness (real seed: 0 folds)
+- [x] 03-04: ridge in the harness + honest BACKTEST report (`reports/backtest-phase3.md`; SYNTHETIC validation only; not wired into lock.py)
+- [x] 03-05: GST 2.0 DRAFT only (`docs/amendments/DRAFT-gst2.md`); criterion 5's freeze and rules record are the owner's decision
+**Status (2026-12-13):** criteria 1-4 met only on SYNTHETIC inputs; criterion 1 not met on real files (no `.xlsx` downloaded); criterion 2's live trendspyg half deferred (P-04); criterion 5 narrowed to a draft. See `03-DATA-GAP.md` for what a real backtest needs.
 
 ### Phase 4: Main Model Joins the Ledger
 **Goal**: By mid-December 2026, a frozen, versioned ridge model with honest 80% intervals joins the weekly locks under its own `model_version`. Its live calls are graded by the rules published in Phase 1, and its record against the baseline is published whichever wins. If the model is not ready in time, baseline-only official calls are the accepted fallback.
