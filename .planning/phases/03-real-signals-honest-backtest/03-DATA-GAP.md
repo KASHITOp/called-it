@@ -45,7 +45,8 @@ restated comparative.
     Q2FY26, Q3FY26, Q2FY27 (and Q3FY27).
   - Also distorted, because q is post-break and q-4 pre-break ("straddling"): Q4FY26, Q1FY27.
   - **Recommendation (PROVISIONAL):** exclude straddling pairs too, matching the baseline's own
-    D-06 treatment of a window that mixes pre and post. Then Eternal's last five reported quarters
+    D-06 treatment of a window that mixes pre and post. As built, 03-03 already does this
+    (`breaks_touching`, excluding Q2FY26..Q3FY27). Then Eternal's last five reported quarters
     (Q2FY26..Q2FY27) give no comparable YoY target, the six usable targets are Q4FY24..Q1FY26
     (all pre-break), and the first post-break comparable target is **Q4FY27** (its Q-4, Q4FY26,
     is the first full post-break quarter). Alternative: "touches" only, which keeps Q4FY26 and
