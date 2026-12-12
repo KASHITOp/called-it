@@ -7,20 +7,33 @@ in-memory SYNTHETIC store. Store checks use SQLAlchemy Core only.
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import re
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 import sqlalchemy as sa
 import time_machine
 from calledit_data.db.settings import get_settings
+from calledit_data.pit.reader import PointInTimeReader
 from calledit_data.seed.loader import SeedCompanyRules, load_seed
+from nowcaster.backtest import BacktestReport, WalkForward
+from nowcaster.backtest_report import (
+    HEAD_TO_HEAD_ZERO,
+    SYNTHETIC_HEADING,
+    Inventory,
+    head_to_head_text,
+    read_inventory,
+    render_markdown,
+)
 from nowcaster.cli import app
 from nowcaster.ridge import RidgeGrowthModel
 from typer.testing import CliRunner, Result
 
-from tests.backtest.ridge_helpers import feature_row, linear_rows
+from tests.backtest.ridge_helpers import feature_row, linear_rows, small_synthetic_report
 from tests.backtest.synthetic_helpers import UNIVERSE_PATH, universe
 from tests.conftest import REPO_ROOT
 
@@ -126,3 +139,87 @@ def test_help_lists_out() -> None:
     result = CliRunner().invoke(app, ["backtest", "--help"])
     assert result.exit_code == 0
     assert "--out" in result.output
+
+
+# --- report content (Task 2 Test 5, as amended by the owner: no verdict, a neutral count) ----
+
+FORBIDDEN_PHRASES = ("beats the baseline", "ridge beats")
+WIN_WORDS = re.compile(r"\b(wins?|winner|won|outperform\w*|beats?)\b", re.IGNORECASE)
+
+
+@pytest.fixture(scope="module")
+def synthetic_report() -> BacktestReport:
+    return small_synthetic_report()
+
+
+def _real(engine: sa.Engine) -> tuple[BacktestReport, Inventory]:
+    _load_real_seed(engine)
+    u = universe()
+
+    def make(as_of: datetime) -> PointInTimeReader:
+        return PointInTimeReader(engine, as_of, "backtest")
+
+    report = WalkForward(u.enabled(), u.breaks, make, NOW, "REAL", model=RidgeGrowthModel()).run()
+    return report, read_inventory(u.enabled(), make(NOW))
+
+
+def _with_head_to_head(report: BacktestReport, folds: int, lower: int) -> BacktestReport:
+    overall = dataclasses.replace(
+        report.overall, head_to_head_folds=folds, head_to_head_beats=lower
+    )
+    return dataclasses.replace(report, overall=overall)
+
+
+def _assert_no_win_language(text: str) -> None:
+    lowered = text.lower()
+    for phrase in FORBIDDEN_PHRASES:
+        assert phrase not in lowered, phrase
+    assert WIN_WORDS.search(text) is None, WIN_WORDS.search(text)
+
+
+def test_each_graded_row_shows_n_train_alpha_and_features_used(
+    migrated_db: sa.Engine, synthetic_report: BacktestReport
+) -> None:
+    real, inventory = _real(migrated_db)
+    markdown = render_markdown(real, synthetic_report, inventory)
+    modelled = [r for r in synthetic_report.rows if r.model is not None]
+    assert modelled
+    lines = markdown.split(SYNTHETIC_HEADING, 1)[1].splitlines()
+    for row in modelled:
+        assert row.model is not None
+        used = row.model.metadata["features_used"].replace("|", " ")
+        prefix = f"| {row.ticker} | {row.fiscal_quarter} | "
+        matches = [line for line in lines if line.startswith(prefix)]
+        assert len(matches) == 1
+        cells = [c.strip() for c in matches[0].strip("|").split("|")]
+        assert cells[3] == str(row.n_train) == row.model.metadata["n_train"]
+        assert cells[4] == row.model.metadata["alpha"]
+        assert cells[5] == used
+
+
+@pytest.mark.parametrize(("folds", "lower"), [(10, 6), (10, 5), (10, 0), (10, 10), (1, 1)])
+def test_head_to_head_is_a_neutral_synthetic_count(
+    synthetic_report: BacktestReport, folds: int, lower: int
+) -> None:
+    text = head_to_head_text(_with_head_to_head(synthetic_report, folds, lower))
+    assert text.startswith("SYNTHETIC harness validation:")
+    assert f"on {folds} graded folds" in text
+    assert f"lower absolute error on {lower} " in text
+    assert f"error on {folds - lower}." in text
+    assert "not a performance claim" in text
+    _assert_no_win_language(text)
+
+
+def test_zero_folds_claims_nothing(synthetic_report: BacktestReport) -> None:
+    text = head_to_head_text(_with_head_to_head(synthetic_report, 0, 0))
+    assert text == HEAD_TO_HEAD_ZERO
+    assert "nothing is claimed" in text
+
+
+@pytest.mark.parametrize(("folds", "lower"), [(10, 9), (10, 2)])
+def test_markdown_never_uses_win_language(
+    migrated_db: sa.Engine, synthetic_report: BacktestReport, folds: int, lower: int
+) -> None:
+    real, inventory = _real(migrated_db)
+    markdown = render_markdown(real, _with_head_to_head(synthetic_report, folds, lower), inventory)
+    _assert_no_win_language(markdown)

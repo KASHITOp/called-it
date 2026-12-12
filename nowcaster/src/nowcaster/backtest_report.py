@@ -271,12 +271,14 @@ def head_to_head_text(report: BacktestReport) -> str:
 def _row_cells(row: BacktestRow) -> list[str]:
     model = row.model
     alpha = model.metadata.get("alpha", _DASH) if model is not None else _DASH
+    used = model.metadata.get("features_used", _DASH) if model is not None else _DASH
     cells = [
         row.ticker,
         row.fiscal_quarter,
         format_ts(row.as_of),
         str(row.n_train),
         alpha,
+        used.replace("|", " "),
         format_money(row.actual),
         format_money(row.baseline_point),
         _pct(row.baseline_grade.error, signed=True),
@@ -302,6 +304,7 @@ _ROW_HEADER = (
     "as_of (UTC)",
     "n_train",
     "alpha",
+    "Features used",
     "Actual (INR cr)",
     "Baseline",
     "Baseline error",

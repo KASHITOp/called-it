@@ -1,7 +1,8 @@
-"""Hand-built feature rows and training rows for the ridge tests (no store needed).
+"""Hand-built rows for the ridge tests, and a small SYNTHETIC ridge backtest.
 
-The values are made up for the unit tests of the model's arithmetic; they never reach a store,
-a report or the ledger.
+The hand-built values are made up for the unit tests of the model's arithmetic; they never
+reach a store, a report or the ledger. ``small_synthetic_report`` runs the harness on the
+SYNTHETIC in-memory store (``nowcaster.synthetic``), never on real or configured data.
 """
 
 from __future__ import annotations
@@ -11,8 +12,14 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from calledit_data.calendar.fiscal import FiscalQuarter
-from nowcaster.backtest import TrainingRow
+from calledit_data.pit.reader import PointInTimeReader
+from nowcaster.backtest import BacktestReport, TrainingRow, WalkForward
+from nowcaster.backtest_report import SYNTHETIC_HORIZON, SYNTHETIC_INGESTED_AT
 from nowcaster.features import FEATURE_NAMES, FeatureRow, FeatureValue
+from nowcaster.ridge import RidgeGrowthModel
+from nowcaster.synthetic import synthetic_store
+
+from tests.backtest.synthetic_helpers import universe
 
 T0 = datetime(2024, 1, 1, tzinfo=UTC)
 
@@ -61,3 +68,25 @@ def linear_rows(n: int, slope: Decimal = Decimal("0.5")) -> list[TrainingRow]:
         values = {"gst_nat_yoy": x, "q_of_fy_2": Decimal(i % 2)}
         rows.append(training_row(i, values, slope * x))
     return rows
+
+
+def small_synthetic_report() -> BacktestReport:
+    """SYNTHETIC: DMART only, its own in-memory store, ridge with the four alphas."""
+    u = universe()
+    engine = synthetic_store(
+        SYNTHETIC_INGESTED_AT,
+        first=FiscalQuarter.parse("Q1FY22"),
+        last=FiscalQuarter.parse("Q2FY27"),
+        tickers=("DMART",),
+    )
+    try:
+        return WalkForward(
+            [u.company("DMART")],
+            u.breaks,
+            lambda as_of: PointInTimeReader(engine, as_of, "backtest"),
+            SYNTHETIC_HORIZON,
+            "SYNTHETIC",
+            model=RidgeGrowthModel(),
+        ).run()
+    finally:
+        engine.dispose()
