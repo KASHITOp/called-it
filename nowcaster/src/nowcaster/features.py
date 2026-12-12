@@ -32,12 +32,12 @@ from __future__ import annotations
 import calendar
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 
 from calledit_data.calendar.fiscal import FiscalQuarter
 from calledit_data.pit.reader import Observation, PointInTimeReader, TiedVintageError
-from calledit_data.series_keys import gst_national_key
+from calledit_data.series_keys import gst_national_key, gst_state_key, trends_key, trends_slug
 
 from nowcaster.ledger.canonical import canonicalize, format_ratio, format_ts, sha256_hex
 from nowcaster.universe import Break, Company
@@ -54,10 +54,19 @@ FEATURE_NAMES: tuple[str, ...] = (
 )
 MISSING = "missing"
 
-NOTE_NOT_BUILT = "not_built"
 NOTE_NO_PAIR = "no_month_pair"
+NOTE_NO_STATE_PAIR = "no_month_pair_in_every_state"
+NOTE_NO_TERM_PAIR = "no_term_with_a_week_pair"
+NOTE_NO_STATES = "no_states_configured"
+NOTE_NO_TERMS = "no_terms_configured"
 NOTE_INVALID_BASE = "invalid_base_sum"
 NOTE_TIED = "tied_available_at"
+SKIP_NO_EXPORT = "no_export"
+SKIP_NO_WEEK_PAIR = "no_week_pair"
+SKIP_TIED = "tied_available_at"
+
+# A Trends week is compared with the week 52 weeks (364 days) earlier: same weekday, no drift.
+TRENDS_YOY_LAG = timedelta(days=364)
 
 _NONE = "none"
 _JOIN = "|"
@@ -106,6 +115,14 @@ def _decimal(obs: Observation) -> Decimal:
     return obs.value
 
 
+def _series(reader: PointInTimeReader, key: str) -> tuple[Observation, ...]:
+    """``reader.series(key)``, refusing any row whose value is not a ``Decimal``."""
+    rows = reader.series(key)
+    for obs in rows:
+        _decimal(obs)
+    return rows
+
+
 def _month_end(year: int, month: int) -> date:
     return date(year, month, calendar.monthrange(year, month)[1])
 
@@ -149,7 +166,7 @@ def _months_label(months: Sequence[date]) -> str:
 def _gst_nat_yoy(quarter: FiscalQuarter, reader: PointInTimeReader) -> _Built:
     name = "gst_nat_yoy"
     try:
-        known = {obs.period_date: obs for obs in reader.series(gst_national_key())}
+        known = {obs.period_date: obs for obs in _series(reader, gst_national_key())}
     except TiedVintageError:
         return _missing(name, NOTE_TIED)
     used_months: list[date] = []
@@ -172,6 +189,134 @@ def _gst_nat_yoy(quarter: FiscalQuarter, reader: PointInTimeReader) -> _Built:
         return _missing(name, f"{NOTE_INVALID_BASE} months={months}")
     value = _ratio(_total(current), base_sum)
     return _Built(FeatureValue(name, value, _ids(used), f"months={months}"), tuple(used))
+
+
+def _gst_state_yoy(company: Company, quarter: FiscalQuarter, reader: PointInTimeReader) -> _Built:
+    """Months where EVERY configured state has both sides; one gap drops the month for all."""
+    name = "gst_state_yoy"
+    states = company.gst_states
+    if not states:
+        return _missing(name, NOTE_NO_STATES)
+    known: dict[str, dict[date, Observation]] = {}
+    for code in states:
+        try:
+            known[code] = {obs.period_date: obs for obs in _series(reader, gst_state_key(code))}
+        except TiedVintageError:
+            return _missing(name, f"{NOTE_TIED} state={code}")
+    used_months: list[date] = []
+    used: list[Observation] = []
+    current: list[Decimal] = []
+    base: list[Decimal] = []
+    for month in quarter_months(quarter):
+        prior = _year_earlier(month)
+        if not all(month in known[c] and prior in known[c] for c in states):
+            continue
+        for code in states:
+            now_obs, base_obs = known[code][month], known[code][prior]
+            current.append(_decimal(now_obs))
+            base.append(_decimal(base_obs))
+            used += [now_obs, base_obs]
+        used_months.append(month)
+    label = _JOIN.join(states)
+    if not used_months:
+        return _missing(name, f"{NOTE_NO_STATE_PAIR} states={label}")
+    note = f"states={label} months={_months_label(used_months)}"
+    base_sum = _total(base)
+    if base_sum <= 0:
+        return _missing(name, f"{NOTE_INVALID_BASE} {note}")
+    value = _ratio(_total(current), base_sum)
+    return _Built(FeatureValue(name, value, _ids(used), note), tuple(used))
+
+
+def _newest(rows: Sequence[Observation]) -> Observation:
+    return max(rows, key=lambda o: (o.available_at, o.ingested_at, o.content_hash))
+
+
+def _trends_yoy(company: Company, quarter: FiscalQuarter, reader: PointInTimeReader) -> _Built:
+    """One export per term (P-05): the export of the term's newest visible row, never mixed.
+
+    Each export is rescaled 0-100 per request, so a week and its base week are compared only
+    inside the same export. A week of the quarter is a row whose ``period_date`` (the week's
+    first day) falls inside the quarter; its base is the row 364 days earlier. Only pairs with
+    both sides in that export count. Sums run over every qualifying term.
+    """
+    name = "trends_yoy"
+    terms = company.trends_terms
+    if not terms:
+        return _missing(name, NOTE_NO_TERMS)
+    used: list[Observation] = []
+    current: list[Decimal] = []
+    base: list[Decimal] = []
+    taken: list[str] = []
+    skipped: list[str] = []
+    for term in terms:
+        slug = trends_slug(term)
+        try:
+            rows = _series(reader, trends_key(term))
+        except TiedVintageError:
+            skipped.append(f"{slug}:{SKIP_TIED}")
+            continue
+        if not rows:
+            skipped.append(f"{slug}:{SKIP_NO_EXPORT}")
+            continue
+        export_ref = _newest(rows).source_ref
+        export = {obs.period_date: obs for obs in rows if obs.source_ref == export_ref}
+        pairs = [
+            (export[week], export[week - TRENDS_YOY_LAG])
+            for week in sorted(export)
+            if quarter.start <= week <= quarter.end and week - TRENDS_YOY_LAG in export
+        ]
+        if not pairs:
+            skipped.append(f"{slug}:{SKIP_NO_WEEK_PAIR}")
+            continue
+        for now_obs, base_obs in pairs:
+            current.append(_decimal(now_obs))
+            base.append(_decimal(base_obs))
+            used += [now_obs, base_obs]
+        taken.append(f"{slug}:{len(pairs)}")
+    skip_note = f" skipped={_JOIN.join(skipped)}" if skipped else ""
+    if not taken:
+        return _missing(name, f"{NOTE_NO_TERM_PAIR}{skip_note}")
+    note = f"terms={_JOIN.join(taken)}{skip_note}"
+    base_sum = _total(base)
+    if base_sum <= 0:
+        return _missing(name, f"{NOTE_INVALID_BASE} {note}")
+    value = _ratio(_total(current), base_sum)
+    return _Built(FeatureValue(name, value, _ids(used), note), tuple(used))
+
+
+def breaks_touching(
+    ticker: str, quarter: FiscalQuarter, breaks: Sequence[Break]
+) -> tuple[str, ...]:
+    """Ids of the applicable breaks that touch the YoY comparison (Q, Q-4).
+
+    A date break counts when its effective date lies in (start of Q-4, end of Q]: on the first
+    day of Q-4 both sides are already after it. A quarter-range break counts when the range
+    overlaps Q-4..Q, so a side inside the range and a pair straddling it both count, as in the
+    baseline's break rule (D-06).
+    """
+    base_q = quarter.shift(-4)
+    found: set[str] = set()
+    for brk in breaks:
+        if not brk.applies(ticker):
+            continue
+        if brk.kind == "date":
+            assert brk.effective is not None
+            if base_q.start < brk.effective <= quarter.end:
+                found.add(brk.id)
+        else:
+            start, end = brk.start_quarter, brk.end_quarter
+            assert start is not None and end is not None
+            if start <= quarter and end >= base_q:
+                found.add(brk.id)
+    return tuple(sorted(found))
+
+
+def _break_in_window(ticker: str, quarter: FiscalQuarter, breaks: Sequence[Break]) -> _Built:
+    found = breaks_touching(ticker, quarter, breaks)
+    value = _ONE if found else _ZERO
+    note = f"breaks={_JOIN.join(found) if found else _NONE}"
+    return _Built(FeatureValue("break_in_window", value, (), note), ())
 
 
 def _dummy(quarter: FiscalQuarter, q: int) -> _Built:
@@ -200,12 +345,12 @@ def build_features(
         raise ValueError("as_of must be a whole second (sub-second instants are refused)")
     built = (
         _gst_nat_yoy(quarter, reader),
-        _missing("gst_state_yoy", NOTE_NOT_BUILT),
-        _missing("trends_yoy", NOTE_NOT_BUILT),
+        _gst_state_yoy(company, quarter, reader),
+        _trends_yoy(company, quarter, reader),
         _dummy(quarter, 2),
         _dummy(quarter, 3),
         _dummy(quarter, 4),
-        _missing("break_in_window", NOTE_NOT_BUILT),
+        _break_in_window(company.ticker, quarter, breaks),
     )
     values = tuple(b.value for b in built)
     assert tuple(v.name for v in values) == FEATURE_NAMES
@@ -238,6 +383,7 @@ __all__ = [
     "MISSING",
     "FeatureRow",
     "FeatureValue",
+    "breaks_touching",
     "build_features",
     "quarter_months",
 ]
