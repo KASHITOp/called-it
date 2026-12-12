@@ -18,19 +18,19 @@ in live mode. Each trigger is safe to run alone. If both run, the second one see
 appends a later record, and that later record becomes the official call (last valid lock).
 
 Both triggers of every company fall at least 48 hours before that company's earliest plausible
-reveal. A is about 72h43m ahead, B about 54h13m ahead. The pair are 18h30m apart, so they can never
+reveal. A is 138h43m ahead, B 96h13m ahead. The pair are 42h30m apart, so they can never
 be queued at the same time. The schedule contract test (`tests/scripts/test_final_lock_schedule.py`)
 recomputes the earliest plausible reveals from `config/universe.toml` and the fiscal calendar on
 every run, so a change to a reveal offset that breaks the margin fails CI.
 
 | Company | Trigger | Fires (UTC) | Fires (IST) | Lead before earliest plausible reveal | Margin before the 48h deadline | Pair separation |
 |---|---|---|---|---|---|---|
-| DMART | A | Mon 28 Dec 2026 17:47 | Mon 28 Dec 23:17 | 72h43m | 24h43m | 18h30m |
-| DMART | B | Tue 29 Dec 2026 12:17 | Tue 29 Dec 17:47 | 54h13m | 6h13m | 18h30m |
-| TITAN | A | Tue 29 Dec 2026 17:47 | Tue 29 Dec 23:17 | 72h43m | 24h43m | 18h30m |
-| TITAN | B | Wed 30 Dec 2026 12:17 | Wed 30 Dec 17:47 | 54h13m | 6h13m | 18h30m |
-| ETERNAL | A | Sun 3 Jan 2027 17:47 | Sun 3 Jan 23:17 | 72h43m | 24h43m | 18h30m |
-| ETERNAL | B | Mon 4 Jan 2027 12:17 | Mon 4 Jan 17:47 | 54h13m | 6h13m | 18h30m |
+| DMART | A | Fri 25 Dec 2026 23:47 | Sat 26 Dec 05:17 | 138h43m | 90h43m | 42h30m |
+| DMART | B | Sun 27 Dec 2026 18:17 | Sun 27 Dec 23:47 | 96h13m | 48h13m | 42h30m |
+| TITAN | A | Sat 26 Dec 2026 23:47 | Sun 27 Dec 05:17 | 138h43m | 90h43m | 42h30m |
+| TITAN | B | Mon 28 Dec 2026 18:17 | Mon 28 Dec 23:47 | 96h13m | 48h13m | 42h30m |
+| ETERNAL | A | Thu 31 Dec 2026 23:47 | Fri 1 Jan 2027 05:17 | 138h43m | 90h43m | 42h30m |
+| ETERNAL | B | Sat 2 Jan 2027 18:17 | Sat 2 Jan 23:47 | 96h13m | 48h13m | 42h30m |
 
 The earliest plausible reveals are DMART 31 Dec 2026 18:30 UTC, TITAN 1 Jan 2027 18:30 UTC and
 ETERNAL 6 Jan 2027 18:30 UTC. The 48-hour deadlines are therefore:
@@ -130,13 +130,17 @@ injected failure, a repeat, a clean run) and the upgrade job on the scratch ledg
 ### Detection latency
 
 - A missed Tuesday weekly lock is seen at 04:23 UTC on Wednesday, about 22 hours after it was due.
-- A missed trigger A is seen at 04:23 UTC the next day, about 10h36m after A was due and about
-  7h54m before that company's trigger B. A person who reads the alert has time to dispatch B early
+- A missed trigger A is seen at 04:23 UTC on the second day after it, about 28h36m after A was due
+  (the alert window opens 112h before the reveal, so a run of A that GitHub started up to 18h38m
+  late is never reported as missing) and about
+  13h54m before that company's trigger B. The watchdog itself has started up to 15h34m late, so
+  that alert can arrive after B. A person who reads the alert has time to dispatch B early
   or to fix the cause.
 - Any one valid final lock satisfies the watchdog, so if A ran and B did not, nothing is alerted:
   A is then the official call. If BOTH fail, the run after B flags `final_missing_overdue` (for
-  DMART that run is about 38 hours before the earliest plausible reveal). The 48-hour margin is
-  gone by then, but a manual lock is still valid until the reveal (see the manual fallback above).
+  DMART that run is about 86 hours before the earliest plausible reveal, still before the 48-hour
+  deadline; the run a day later reports `final_missing_overdue` only once the deadline has passed). The 48-hour margin is
+  not gone yet at the first alert, and a manual lock is valid until the reveal (see the manual fallback above).
   This is why there are two triggers, and why the first alert must not wait for the second.
 - A problem that begins just after 04:23 UTC waits almost a day. The watchdog is a daily check, not
   an on-call pager, and nothing here pretends otherwise.
@@ -160,7 +164,7 @@ code means and what to do:
 | `head_hash_mismatch` | The database and the git ledger disagree on the hash of the same seq | Stop and investigate; this is the most serious ledger alert |
 | `weekly_missing` | No weekly lock record for a company on an expected Tuesday | A missed lock is never caught up (D-04); read the lock run and fix the cause before next Tuesday |
 | `weekly_gap` | The weekly lock ran but wrote a gap record, not a prediction | Read the gap reason in the ledger and fix the source |
-| `final_missing` | No final lock yet, inside 66 hours of the earliest plausible reveal and before the 48-hour deadline | Dispatch the final lock by hand (manual fallback above) unless trigger B is still ahead |
+| `final_missing` | No final lock yet, inside 112 hours of the earliest plausible reveal and before the 48-hour deadline | Dispatch the final lock by hand (manual fallback above) unless trigger B is still ahead |
 | `final_missing_overdue` | No final lock and the 48-hour deadline has passed | Dispatch it now; it is valid until the reveal, and note it in the issue |
 | `locks_switch_off` | `LOCKS_ENABLED` is not true while locks were due | Set the variable, or accept that the due locks were missed |
 | `weekly_from_unset` | The switch is on but `WEEKLY_LOCKS_FROM` is not set, so weekly locks are not checked | Set the variable |
@@ -231,7 +235,7 @@ gh issue list --label rehearsal --state all
 
 Rehearsal runs do not pass the switch or the first weekly date, so calendar expectations never
 apply to scratch data; they still read the real production caller files and workflow states. A
-rehearsal run made after 28 December also sees the final-lock expectations against the scratch
+rehearsal run made after 27 December also sees the final-lock expectations against the scratch
 ledger.
 
 ### Two groups, so an upgrade never delays a lock
@@ -254,13 +258,13 @@ anything; while it is unset every row is a clean skip.
 |---|---|---|
 | Tue 15 Dec 2026 06:00 | Tue 15 Dec 11:30 | lock.yml weekly (cron `0 6 * * 2`), all three |
 | Tue 22 Dec 2026 06:00 | Tue 22 Dec 11:30 | lock.yml weekly, all three |
-| Mon 28 Dec 2026 17:47 | Mon 28 Dec 23:17 | final-lock-a DMART |
+| Fri 25 Dec 2026 23:47 | Sat 26 Dec 05:17 | final-lock-a DMART |
+| Sat 26 Dec 2026 23:47 | Sun 27 Dec 05:17 | final-lock-a TITAN |
+| Sun 27 Dec 2026 18:17 | Sun 27 Dec 23:47 | final-lock-b DMART |
+| Mon 28 Dec 2026 18:17 | Mon 28 Dec 23:47 | final-lock-b TITAN |
 | Tue 29 Dec 2026 06:00 | Tue 29 Dec 11:30 | lock.yml weekly, all three |
-| Tue 29 Dec 2026 12:17 | Tue 29 Dec 17:47 | final-lock-b DMART |
-| Tue 29 Dec 2026 17:47 | Tue 29 Dec 23:17 | final-lock-a TITAN |
-| Wed 30 Dec 2026 12:17 | Wed 30 Dec 17:47 | final-lock-b TITAN |
-| Sun 3 Jan 2027 17:47 | Sun 3 Jan 23:17 | final-lock-a ETERNAL |
-| Mon 4 Jan 2027 12:17 | Mon 4 Jan 17:47 | final-lock-b ETERNAL |
+| Thu 31 Dec 2026 23:47 | Fri 1 Jan 2027 05:17 | final-lock-a ETERNAL |
+| Sat 2 Jan 2027 18:17 | Sat 2 Jan 23:47 | final-lock-b ETERNAL |
 | Tue 5 Jan 2027 06:00 | Tue 5 Jan 11:30 | lock.yml weekly: ETERNAL only; DMART and TITAN are past their earliest plausible reveal and reported SKIPPED (`--skip-expired`) |
 
 The weekly cron fires every Tuesday after that too; once every company is past its reveal window a
@@ -275,8 +279,11 @@ other year.
 | lock.yml (schedule, skipped: switch off) | Tue 8 Dec 06:00 | Tue 8 Dec 17:23 | about 11h23m | 48117639822 |
 | watchdog.yml | 10 Dec 04:23 | 10 Dec 19:57 | about 15h34m | 48634190512 |
 
-Trigger A of each company leads its 48-hour deadline by 24h43m and trigger B by 6h13m. A delay of
-the size observed would make B land after the deadline (still before the reveal, so the lock is
-valid, but outside the 48-hour margin). Trigger A would still be inside it. Watch the
-28 Dec A run; if it has not started within a few hours, dispatch the final lock by hand (manual
-fallback above).
+Trigger A of each company leads its 48-hour deadline by 90h43m and trigger B by 48h13m (moved on
+branch `final-lock-margin`, 2026-12-13, from 24h43m and 6h13m). Even if each starts as late as the
+worst delay observed here (18h38m), A keeps 72h05m and B 29h35m before the deadline, which
+`tests/scripts/test_final_lock_schedule.py` pins at 24h or more. The cost is an earlier final lock:
+the official call is still the last valid lock, so a later weekly lock before the reveal (Tue
+29 Dec 06:00 UTC for DMART and TITAN, Tue 5 Jan for ETERNAL) supersedes the final one, as it did
+before. If the first A run has not started within 19 hours of its cron, dispatch the final lock
+by hand (manual fallback above).

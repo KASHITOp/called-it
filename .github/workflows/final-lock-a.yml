@@ -2,8 +2,9 @@
 # file. Each is safe to run alone; if both run, the second appends a later record and that
 # later record is the official call (last valid lock, D-31).
 #
-# Each cron below fires about 72h45m before one company's earliest plausible reveal, so a lock is
-# always made at least 48h before the reveal even if GitHub starts the run late. The case table in
+# Each cron below fires 138h43m before one company's earliest plausible reveal: 90h43m before the
+# 48h deadline, which leaves more than 24h of margin over the worst scheduler delay observed on
+# this repository (18h38m, docs/OPERATIONS.md). The case table in
 # the plan job maps each cron string to its company and to the year it is meant for; a fixed-date
 # cron that fires again a year later is a clean skip, never a lock (T-02-39).
 #
@@ -25,9 +26,9 @@ name: final-lock-a
 
 on:
   schedule:
-    - cron: "47 17 28 12 *"
-    - cron: "47 17 29 12 *"
-    - cron: "47 17 3 1 *"
+    - cron: "47 23 25 12 *"
+    - cron: "47 23 26 12 *"
+    - cron: "47 23 31 12 *"
   workflow_dispatch:
     inputs:
       ticker:
@@ -72,9 +73,9 @@ jobs:
           ticker=""
           if [ "$EVENT" = "schedule" ]; then
             case "$CRON" in
-              "47 17 28 12 *") TICKER=DMART; YEAR=2026 ;;
-              "47 17 29 12 *") TICKER=TITAN; YEAR=2026 ;;
-              "47 17 3 1 *") TICKER=ETERNAL; YEAR=2027 ;;
+              "47 23 25 12 *") TICKER=DMART; YEAR=2026 ;;
+              "47 23 26 12 *") TICKER=TITAN; YEAR=2026 ;;
+              "47 23 31 12 *") TICKER=ETERNAL; YEAR=2026 ;;
               *) echo "unknown schedule: no company is mapped to this cron"; exit 1 ;;
             esac
             this_year="$(date -u +%Y)"

@@ -48,7 +48,13 @@ FILE_NAMES = sorted(p.name for p in WORKFLOWS.glob("final-lock-*.yml"))
 # How far ahead of the earliest plausible reveal each trigger must fall (hours). The hard floor is
 # 48; the rest is a margin for GitHub's cron lateness (5 to 60 minutes, sometimes more).
 HARD_FLOOR_HOURS = 48
-MIN_LEAD_HOURS = {"final-lock-a.yml": 70, "final-lock-b.yml": 52}
+MIN_LEAD_HOURS = {"final-lock-a.yml": 136, "final-lock-b.yml": 94}
+
+# The worst scheduler delay observed on this repository (lock.yml run 46780634540: cron due
+# Tue 1 Dec 06:00 UTC, run created Wed 2 Dec 00:38 UTC; docs/OPERATIONS.md). Every trigger must
+# still leave at least REQUIRED_MARGIN before its 48h deadline if it starts that late.
+OBSERVED_MAX_DELAY = timedelta(hours=18, minutes=38)
+REQUIRED_MARGIN = timedelta(hours=24)
 
 # The 48h deadlines, as written in CONTEXT D-05 (a cross-check on the computed values).
 CONTEXT_DEADLINES = {
@@ -598,3 +604,15 @@ def test_the_latest_trigger_of_each_company_is_at_or_before_its_48h_deadline() -
         print(
             f"{ticker}: latest trigger {latest:%Y-%m-%d %H:%M}Z, deadline {deadline:%Y-%m-%d %H:%M}Z"
         )
+
+
+def test_every_trigger_survives_the_worst_observed_delay_with_24h_to_spare() -> None:
+    reveals = _earliest_reveals()
+    for name in EXPECTED_FILES:
+        for ticker, fired in _triggers(name).items():
+            deadline = reveals[ticker] - timedelta(hours=HARD_FLOOR_HOURS)
+            spare = deadline - (fired + OBSERVED_MAX_DELAY)
+            print(
+                f"{name} {ticker}: fires {fired:%Y-%m-%d %H:%M}Z, spare after worst delay {spare}"
+            )
+            assert spare >= REQUIRED_MARGIN, (name, ticker, spare)

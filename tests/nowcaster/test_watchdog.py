@@ -582,16 +582,16 @@ def _final_input(hours_before: float, ledger=None, **over: Any) -> WatchdogInput
     return make_input(ledger=ledger or (RULES,), now=now, weekly_from=None, **over)
 
 
-def test_a_final_lock_is_not_yet_expected_70_hours_before_the_reveal() -> None:
-    ev = evaluate(_final_input(70))
+def test_a_final_lock_is_not_yet_expected_113_hours_before_the_reveal() -> None:
+    ev = evaluate(_final_input(113))
     assert [c for c in codes(ev) if c.startswith("final")] == []
 
 
-def test_final_missing_from_66_hours_with_the_hours_left_to_the_deadline() -> None:
-    ev = evaluate(_final_input(65))
+def test_final_missing_from_112_hours_with_the_hours_left_to_the_deadline() -> None:
+    ev = evaluate(_final_input(111))
     (alert,) = of(ev, "final_missing")
     assert alert.subject == "DMART"
-    assert "17 hours remain" in alert.message
+    assert "63 hours remain" in alert.message
     assert of(ev, "final_missing_overdue") == []
 
 
@@ -911,7 +911,12 @@ def test_a_persisting_problem_keeps_its_fingerprint_while_its_hour_count_changes
 
     first = REVEALS["DMART"] - timedelta(hours=60)
     day_one, later = at(first), at(first + timedelta(hours=5))
-    assert sorted(f.code for f in day_one.alerts) == ["final_missing", "weekly_from_unset"]
+    # TITAN's reveal is a day later, so at this instant it is inside its own 112h window too
+    assert sorted((f.code, f.subject) for f in day_one.alerts if f.code.startswith("final")) == [
+        ("final_missing", "DMART"),
+        ("final_missing", "TITAN"),
+    ]
+    assert sorted({f.code for f in day_one.alerts}) == ["final_missing", "weekly_from_unset"]
     assert [f.message for f in later.alerts] != [f.message for f in day_one.alerts]
     assert day_one.fingerprint == later.fingerprint
     overdue = at(first + timedelta(hours=13))  # past the 48 hour deadline: a stronger code

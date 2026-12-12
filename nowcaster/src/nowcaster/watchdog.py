@@ -44,7 +44,7 @@ from nowcaster.official import LedgerRecord
 WEEKLY_HOUR_UTC = 6  # the weekly lock is scheduled Tuesday 06:00 UTC (D-01, D-02)
 WEEKLY_DUE_AFTER = timedelta(hours=3)  # a Tuesday is due 3h after 06:00, never earlier
 WEEKLY_WINDOW = timedelta(hours=20)  # a record counts if locked within 20h of Tuesday 06:00
-FINAL_ALERT_BEFORE = timedelta(hours=66)  # a missing final lock is an alert from 66h before reveal
+FINAL_ALERT_BEFORE = timedelta(hours=112)  # a missing final lock is an alert from 112h before reveal
 FINAL_DEADLINE_BEFORE = timedelta(hours=48)  # from 48h before the reveal the alert is "overdue"
 FINAL_ALERT_AFTER = timedelta(days=7)  # ... until 7 days after the earliest plausible reveal
 COLLECTOR_FRESHNESS = timedelta(hours=36)  # each expected subject needs a run within 36h
