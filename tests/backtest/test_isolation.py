@@ -4,6 +4,9 @@
   none of the lock, official-call, rules or ledger-writing modules.
 - ``BACKTEST`` is not a ledger record kind, and a harness run leaves the predictions table
   untouched.
+- The ridge model is not wired into the lock or the CLI (Plan 03-04): importing
+  ``nowcaster.lock`` and ``nowcaster.cli`` in a fresh interpreter loads neither
+  ``nowcaster.ridge`` nor scikit-learn; ``nowcast backtest`` imports them inside the command.
 """
 
 from __future__ import annotations
@@ -32,6 +35,8 @@ BACKTEST_MODULES = (
     "nowcaster.grading",
     "nowcaster.features",
     "nowcaster.synthetic",
+    "nowcaster.backtest_report",
+    "nowcaster.ridge",
 )
 FORBIDDEN = (
     "nowcaster.lock",
@@ -42,6 +47,8 @@ FORBIDDEN = (
     "nowcaster.ledger.export",
 )
 
+RIDGE_MODULES = ("nowcaster.ridge", "nowcaster.backtest_report", "sklearn")
+
 _PROBE = """
 import importlib, json, sys
 for name in sys.argv[1].split(","):
@@ -50,9 +57,11 @@ print(json.dumps(sorted(m for m in sys.argv[2].split(",") if m in sys.modules)))
 """
 
 
-def _loaded_after_import(modules: tuple[str, ...], cwd: Path) -> list[str]:
+def _loaded_after_import(
+    modules: tuple[str, ...], cwd: Path, watch: tuple[str, ...] = FORBIDDEN
+) -> list[str]:
     result = subprocess.run(
-        [sys.executable, "-c", _PROBE, ",".join(modules), ",".join(FORBIDDEN)],
+        [sys.executable, "-c", _PROBE, ",".join(modules), ",".join(watch)],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -103,3 +112,17 @@ def test_a_harness_run_writes_nothing(migrated_db: sa.Engine) -> None:
     ).run()
     assert report.rows
     assert (_prediction_count(migrated_db), observation_count(migrated_db)) == before
+
+
+def test_lock_and_cli_never_load_ridge_or_sklearn(tmp_path: Path) -> None:
+    empty = tmp_path / "empty-cwd"
+    empty.mkdir()
+    assert _loaded_after_import(("nowcaster.lock", "nowcaster.cli"), empty, RIDGE_MODULES) == []
+
+
+def test_the_probe_detects_sklearn(tmp_path: Path) -> None:
+    """Self-check: importing the ridge module really does load scikit-learn."""
+    empty = tmp_path / "empty-cwd"
+    empty.mkdir()
+    loaded = _loaded_after_import(("nowcaster.ridge",), empty, RIDGE_MODULES)
+    assert loaded == ["nowcaster.ridge", "sklearn"]

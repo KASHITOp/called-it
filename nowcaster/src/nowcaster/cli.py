@@ -1254,6 +1254,98 @@ def seed_load(
     )
 
 
+@app.command("backtest")
+def backtest(
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory for backtest-phase3.md and .json.")
+    ] = Path("reports"),
+) -> None:
+    """Walk-forward BACKTEST of the baseline and a ridge model (read-only; never locks).
+
+    Runs once on the configured store (REAL) and once on a separate in-memory SYNTHETIC store,
+    then writes OUT/backtest-phase3.md and OUT/backtest-phase3.json. Nothing is written to any
+    database or ledger. Exit codes: 0 written; 1 no local store, leakage audit failed or the
+    output could not be written; 5 the store could not be read.
+    """
+    # Imported here only, so no other nowcast command (and never the lock) loads scikit-learn.
+    from nowcaster import backtest_report
+    from nowcaster.backtest import WalkForward, leakage_violations
+    from nowcaster.ridge import RidgeGrowthModel
+    from nowcaster.synthetic import synthetic_store
+
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "backtest")
+    if settings.backend == "sqlite":
+        database = make_url(settings.database_url.get_secret_value()).database or ""
+        if database in ("", ":memory:") or not Path(database).is_file():
+            typer.echo(
+                "backtest: no store to read (no local database; nothing was created)", err=True
+            )
+            raise typer.Exit(1)
+    companies = loaded.enabled()
+    horizon = now_utc()
+
+    engine = make_engine(settings)
+    try:
+
+        def real_reader(as_of: datetime) -> PointInTimeReader:
+            return PointInTimeReader(engine, as_of, "backtest")
+
+        real = WalkForward(
+            companies, loaded.breaks, real_reader, horizon, "REAL", model=RidgeGrowthModel()
+        ).run()
+        inventory = backtest_report.read_inventory(companies, real_reader(horizon))
+    except sa.exc.SQLAlchemyError as exc:
+        typer.echo(f"backtest: failed reading the store ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        engine.dispose()
+
+    synthetic_engine = synthetic_store(backtest_report.SYNTHETIC_INGESTED_AT)
+    try:
+
+        def synthetic_reader(as_of: datetime) -> PointInTimeReader:
+            return PointInTimeReader(synthetic_engine, as_of, "backtest")
+
+        synthetic = WalkForward(
+            companies,
+            loaded.breaks,
+            synthetic_reader,
+            backtest_report.SYNTHETIC_HORIZON,
+            "SYNTHETIC",
+            model=RidgeGrowthModel(),
+        ).run()
+    finally:
+        synthetic_engine.dispose()
+
+    for report in (real, synthetic):
+        bad = leakage_violations(report)
+        if bad:
+            typer.echo(
+                f"backtest: refused: {len(bad)} {report.data_kind} folds used an input at or "
+                "after the fold instant; nothing written",
+                err=True,
+            )
+            raise typer.Exit(1)
+
+    markdown = backtest_report.render_markdown(real, synthetic, inventory)
+    document = backtest_report.render_json(real, synthetic, inventory)
+    md_path = out / f"{backtest_report.REPORT_STEM}.md"
+    json_path = out / f"{backtest_report.REPORT_STEM}.json"
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        md_path.write_bytes(markdown.encode("ascii"))
+        json_path.write_bytes(document.encode("ascii"))
+    except OSError as exc:
+        typer.echo(f"backtest: could not write the report ({type(exc).__name__})", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"label: {backtest_report.LABEL}")
+    typer.echo(f"real: {len(real.rows)} graded, {len(real.skipped)} skipped")
+    typer.echo(f"synthetic: {len(synthetic.rows)} graded, {len(synthetic.skipped)} skipped")
+    typer.echo(f"wrote: {md_path.as_posix()}")
+    typer.echo(f"wrote: {json_path.as_posix()}")
+
+
 @ledger_app.command("export")
 def ledger_export(
     out: Annotated[
