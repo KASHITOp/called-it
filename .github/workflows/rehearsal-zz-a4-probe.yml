@@ -1,0 +1,23 @@
+name: rehearsal-zz-a4-probe
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/lock.yml
+    with:
+      action: predict
+      mode: rehearsal
+      quarter: Q3FY27
+      confirm_live: ""
+      kind: weekly
+      ticker: ""
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
