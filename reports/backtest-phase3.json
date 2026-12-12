@@ -1,0 +1,3152 @@
+{
+  "label": "BACKTEST",
+  "notes": {
+    "gst": "GST history backfilled from the current GSTN files is not point-in-time: GSTN overwrites each financial-year .xlsx in place, so a value read today can carry later revisions (.planning/phases/03-real-signals-honest-backtest/03-DATA-GAP.md). GST features in historical real folds would therefore be lookahead. The SYNTHETIC proof does not have this problem, because its data is generated with its own availability timestamps.",
+    "synthetic": "Every number in this section is invented (nowcaster.synthetic; every source ref is under https://example.invalid/SYNTHETIC/). It shows that the harness runs end to end, grades by PREREGISTRATION section 9 and passes its leakage audit. It says nothing about any company.",
+    "trends": "Google Trends contributes nothing to the backtest (P-04, P-05): a Trends row is available only from its export time, so no historical fold can see one. Any model evaluated here is therefore the baseline plus GST features only."
+  },
+  "notice": "Every row in this report is labelled BACKTEST. These are pseudo-real-time results from a walk-forward harness, kept apart from the ledger: nothing here is a locked prediction, a ledger record or a live call. Research and educational use only; nothing here is a buy or sell recommendation.",
+  "opening": "Real seed: 0 folds per company. Ridge is NOT evaluated on real data. All performance numbers below are SYNTHETIC harness validation only.",
+  "real": {
+    "by_company": {
+      "DMART": {
+        "baseline": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": null,
+        "directional_correct": 0,
+        "directional_defined": 0,
+        "head_to_head_folds": 0,
+        "head_to_head_model_lower_abs_error": 0,
+        "model": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        }
+      },
+      "ETERNAL": {
+        "baseline": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": null,
+        "directional_correct": 0,
+        "directional_defined": 0,
+        "head_to_head_folds": 0,
+        "head_to_head_model_lower_abs_error": 0,
+        "model": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        }
+      },
+      "TITAN": {
+        "baseline": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": null,
+        "directional_correct": 0,
+        "directional_defined": 0,
+        "head_to_head_folds": 0,
+        "head_to_head_model_lower_abs_error": 0,
+        "model": {
+          "hit_rate": null,
+          "hits": 0,
+          "mape": null,
+          "n": 0
+        }
+      }
+    },
+    "data_kind": "REAL",
+    "fold_counts": {
+      "DMART": 0,
+      "ETERNAL": 0,
+      "TITAN": 0
+    },
+    "folds": [],
+    "horizon": "2026-12-12T19:07:35Z",
+    "inventory": {
+      "gst": [
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.national.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.DL.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.GJ.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.HR.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.KA.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.MH.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.TG.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "gst.state.TN.total_ex_cess",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        }
+      ],
+      "horizon": "2026-12-12T19:07:35Z",
+      "revenue": {
+        "DMART": [
+          "Q3FY25",
+          "Q4FY25",
+          "Q1FY26",
+          "Q2FY26",
+          "Q3FY26",
+          "Q4FY26",
+          "Q1FY27",
+          "Q2FY27"
+        ],
+        "ETERNAL": [
+          "Q3FY25",
+          "Q4FY25",
+          "Q1FY26",
+          "Q2FY26",
+          "Q3FY26",
+          "Q4FY26",
+          "Q1FY27",
+          "Q2FY27"
+        ],
+        "TITAN": [
+          "Q3FY25",
+          "Q4FY25",
+          "Q1FY26",
+          "Q2FY26",
+          "Q3FY26",
+          "Q4FY26",
+          "Q1FY27",
+          "Q2FY27"
+        ]
+      },
+      "trends": [
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.blinkit.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.caratlane.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.district.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.dmart.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.dmart_ready.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.tanishq.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        },
+        {
+          "first_available_at": null,
+          "first_period": null,
+          "key": "trends.zomato.IN",
+          "last_available_at": null,
+          "last_period": null,
+          "note": null,
+          "rows": 0
+        }
+      ]
+    },
+    "label": "BACKTEST",
+    "leakage_violations": 0,
+    "min_train": 4,
+    "model_hit_rule": "baseline-only rule: CALLED IT when |error| <= 3% against the first-reported actual; the model has no 80% interval in this phase (P-08)",
+    "model_name": "ridge",
+    "overall": {
+      "baseline": {
+        "hit_rate": null,
+        "hits": 0,
+        "mape": null,
+        "n": 0
+      },
+      "baseline_directional": "N/A",
+      "directional_accuracy": null,
+      "directional_correct": 0,
+      "directional_defined": 0,
+      "head_to_head_folds": 0,
+      "head_to_head_model_lower_abs_error": 0,
+      "model": {
+        "hit_rate": null,
+        "hits": 0,
+        "mape": null,
+        "n": 0
+      }
+    },
+    "rows": [],
+    "skipped": [
+      {
+        "as_of": "2024-12-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY23|Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2024-12-29T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY23|Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-01-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY23|Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-03-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-03-29T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-04-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY23|Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-06-27T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-06-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-07-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY24|Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-09-27T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-09-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-10-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY24|Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-12-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-12-29T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-01-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q3FY24|Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-03-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-03-29T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-04-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q4FY24|Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-06-27T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-06-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-07-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q1FY25|Q2FY25",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-09-27T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY25",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-09-28T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY25",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-10-03T17:47:00Z",
+        "data_kind": "REAL",
+        "detail": "Q2FY25",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      }
+    ],
+    "zero_fold_statement": "No historical quarter can be backtested: the baseline needs the verified quarters Q-8..Q-1 plus a reported actual for Q, and the verified seed (8 quarters per company, Q3FY25..Q2FY27) is too short."
+  },
+  "synthetic_proof": {
+    "by_company": {
+      "DMART": {
+        "baseline": {
+          "hit_rate": "0.5714285714285714285714285714",
+          "hits": 8,
+          "mape": "0.02847461363672971976952461349",
+          "n": 14
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": "0.4285714285714285714285714286",
+        "directional_correct": 6,
+        "directional_defined": 14,
+        "head_to_head_folds": 14,
+        "head_to_head_model_lower_abs_error": 2,
+        "model": {
+          "hit_rate": "0.07142857142857142857142857143",
+          "hits": 1,
+          "mape": "0.073698382274570591466935938",
+          "n": 14
+        }
+      },
+      "ETERNAL": {
+        "baseline": {
+          "hit_rate": "0.6666666666666666666666666667",
+          "hits": 6,
+          "mape": "0.02949495101707314039000742727",
+          "n": 9
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": "0.6666666666666666666666666667",
+        "directional_correct": 6,
+        "directional_defined": 9,
+        "head_to_head_folds": 9,
+        "head_to_head_model_lower_abs_error": 1,
+        "model": {
+          "hit_rate": "0",
+          "hits": 0,
+          "mape": "0.09872528825863063515780420199",
+          "n": 9
+        }
+      },
+      "TITAN": {
+        "baseline": {
+          "hit_rate": "0.5714285714285714285714285714",
+          "hits": 8,
+          "mape": "0.03320532069568945033764033119",
+          "n": 14
+        },
+        "baseline_directional": "N/A",
+        "directional_accuracy": "0.5714285714285714285714285714",
+        "directional_correct": 8,
+        "directional_defined": 14,
+        "head_to_head_folds": 14,
+        "head_to_head_model_lower_abs_error": 4,
+        "model": {
+          "hit_rate": "0.2857142857142857142857142857",
+          "hits": 4,
+          "mape": "0.05043078798169596098231050775",
+          "n": 14
+        }
+      }
+    },
+    "data_kind": "SYNTHETIC",
+    "folds": [
+      {
+        "as_of": "2023-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY24",
+        "input_max_available_at": "2023-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 12,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2023-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY24",
+        "input_max_available_at": "2023-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 12,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2023-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY24",
+        "input_max_available_at": "2023-07-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 12,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2023-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY24",
+        "input_max_available_at": "2023-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 15,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2023-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY24",
+        "input_max_available_at": "2023-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 15,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2023-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY24",
+        "input_max_available_at": "2023-10-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 15,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2023-12-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY24",
+        "input_max_available_at": "2023-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 18,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2023-12-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY24",
+        "input_max_available_at": "2023-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 18,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2024-01-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY24",
+        "input_max_available_at": "2024-01-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 18,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2024-03-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY24",
+        "input_max_available_at": "2024-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 21,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2024-03-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY24",
+        "input_max_available_at": "2024-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 21,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2024-04-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY24",
+        "input_max_available_at": "2024-04-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 21,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2024-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY25",
+        "input_max_available_at": "2024-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 24,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2024-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY25",
+        "input_max_available_at": "2024-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 24,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2024-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY25",
+        "input_max_available_at": "2024-07-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 24,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2024-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY25",
+        "input_max_available_at": "2024-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 27,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2024-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY25",
+        "input_max_available_at": "2024-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 27,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2024-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY25",
+        "input_max_available_at": "2024-10-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 27,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2024-12-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY25",
+        "input_max_available_at": "2024-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 30,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2024-12-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY25",
+        "input_max_available_at": "2024-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 30,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-01-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q3FY25",
+        "input_max_available_at": "2025-01-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 30,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-03-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY25",
+        "input_max_available_at": "2025-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 33,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-03-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY25",
+        "input_max_available_at": "2025-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 33,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-04-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q4FY25",
+        "input_max_available_at": "2025-04-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 33,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY26",
+        "input_max_available_at": "2025-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 36,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY26",
+        "input_max_available_at": "2025-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 36,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q1FY26",
+        "input_max_available_at": "2025-07-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 36,
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY26",
+        "input_max_available_at": "2025-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 39,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [],
+        "fiscal_quarter": "Q2FY26",
+        "input_max_available_at": "2025-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 39,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2025-12-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q3FY26",
+        "input_max_available_at": "2025-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 41,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2025-12-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q3FY26",
+        "input_max_available_at": "2025-12-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 41,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-03-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q4FY26",
+        "input_max_available_at": "2026-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 43,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-03-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q4FY26",
+        "input_max_available_at": "2026-03-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 43,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q4FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q1FY27",
+        "input_max_available_at": "2026-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 45,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q4FY26",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q1FY27",
+        "input_max_available_at": "2026-06-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 45,
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2026-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q4FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q1FY27",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q2FY27",
+        "input_max_available_at": "2026-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 47,
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2026-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "dropped_missing_label": 12,
+        "excluded": [
+          [
+            "ETERNAL",
+            "Q2FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q3FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q4FY26",
+            "eternal-blinkit-inventory"
+          ],
+          [
+            "ETERNAL",
+            "Q1FY27",
+            "eternal-blinkit-inventory"
+          ]
+        ],
+        "fiscal_quarter": "Q2FY27",
+        "input_max_available_at": "2026-09-01T18:29:59Z",
+        "label": "BACKTEST",
+        "n_train": 47,
+        "ticker": "TITAN"
+      }
+    ],
+    "head_to_head": "SYNTHETIC harness validation: on 37 graded folds with a ridge point, ridge had the lower absolute error on 7 and the baseline had a lower or equal absolute error on 30. This is a count on invented data, not a performance claim; nothing about any real company follows from it.",
+    "horizon": "2026-12-12T00:00:00Z",
+    "label": "BACKTEST",
+    "leakage_violations": 0,
+    "min_train": 4,
+    "model_hit_rule": "baseline-only rule: CALLED IT when |error| <= 3% against the first-reported actual; the model has no 80% interval in this phase (P-08)",
+    "model_name": "ridge",
+    "overall": {
+      "baseline": {
+        "hit_rate": "0.5945945945945945945945945946",
+        "hits": 22,
+        "mape": "0.03051280107587909851379394784",
+        "n": 37
+      },
+      "baseline_directional": "N/A",
+      "directional_accuracy": "0.5405405405405405405405405405",
+      "directional_correct": 20,
+      "directional_defined": 37,
+      "head_to_head_folds": 37,
+      "head_to_head_model_lower_abs_error": 7,
+      "model": {
+        "hit_rate": "0.1351351351351351351351351351",
+        "hits": 5,
+        "mape": "0.07098205345717317434350508262",
+        "n": 37
+      }
+    },
+    "rows": [
+      {
+        "actual": "10648.590000",
+        "actual_available_at": "2023-08-09T12:00:00Z",
+        "actual_obs_id": 633,
+        "as_of": "2023-06-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.004668223680318239316191157703",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.004668223680318239316191157703"
+          },
+          "method": "ttm_yoy",
+          "point": "10698.30"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1022248015934504004755559187",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.1022248015934504004755559187"
+          },
+          "growth": "0.26750444427721215",
+          "growth_6dp": "0.267504",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1909994420025817429962560413",
+            "inner_mae_alpha_1": "0.1623511644658445856326196777",
+            "inner_mae_alpha_10": "0.1140993103292724027550686573",
+            "inner_mae_alpha_100": "0.1026003432774667321836400859",
+            "inner_scored": "10",
+            "n_train": "12"
+          },
+          "name": "ridge",
+          "point": "11737.14"
+        },
+        "model_reason": null,
+        "n_train": 12,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "8433.750000",
+        "actual_available_at": "2023-08-09T12:00:00Z",
+        "actual_obs_id": 677,
+        "as_of": "2023-06-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.008423299244108492663405958204",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.008423299244108492663405958204"
+          },
+          "method": "ttm_yoy",
+          "point": "8362.71"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06743856528827627093523047280",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06743856528827627093523047280"
+          },
+          "growth": "0.2675044333445129",
+          "growth_6dp": "0.267504",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1909994420025817429962560413",
+            "inner_mae_alpha_1": "0.1623511644658445856326196777",
+            "inner_mae_alpha_10": "0.1140993103292724027550686573",
+            "inner_mae_alpha_100": "0.1026003432774667321836400859",
+            "inner_scored": "10",
+            "n_train": "12"
+          },
+          "name": "ridge",
+          "point": "9002.51"
+        },
+        "model_reason": null,
+        "n_train": 12,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "1757.550000",
+        "actual_available_at": "2023-08-09T12:00:00Z",
+        "actual_obs_id": 655,
+        "as_of": "2023-07-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01592557821968080566697960229",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.01592557821968080566697960229"
+          },
+          "method": "ttm_yoy",
+          "point": "1729.56"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1039060055190463998179283662",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.1039060055190463998179283662"
+          },
+          "growth": "0.2589303714686837",
+          "growth_6dp": "0.258930",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1909994420025817429962560413",
+            "inner_mae_alpha_1": "0.1623511644658445856326196777",
+            "inner_mae_alpha_10": "0.1140993103292724027550686573",
+            "inner_mae_alpha_100": "0.1026003432774667321836400859",
+            "inner_scored": "10",
+            "n_train": "12"
+          },
+          "name": "ridge",
+          "point": "1574.93"
+        },
+        "model_reason": null,
+        "n_train": 12,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "11555.560000",
+        "actual_available_at": "2023-11-09T12:00:00Z",
+        "actual_obs_id": 634,
+        "as_of": "2023-09-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.003817210070303819113915725417",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.003817210070303819113915725417"
+          },
+          "method": "ttm_yoy",
+          "point": "11511.45"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06194161079168815704301652192",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06194161079168815704301652192"
+          },
+          "growth": "0.22973514750044902",
+          "growth_6dp": "0.229735",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1915812572213617191326534847",
+            "inner_mae_alpha_1": "0.1667966774437185619298562819",
+            "inner_mae_alpha_10": "0.121690337707686849716355497",
+            "inner_mae_alpha_100": "0.1054629781014361131229489036",
+            "inner_scored": "13",
+            "n_train": "15"
+          },
+          "name": "ridge",
+          "point": "12271.33"
+        },
+        "model_reason": null,
+        "n_train": 15,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "10001.040000",
+        "actual_available_at": "2023-11-09T12:00:00Z",
+        "actual_obs_id": 678,
+        "as_of": "2023-09-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.002989689072336477006391335301",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.002989689072336477006391335301"
+          },
+          "method": "ttm_yoy",
+          "point": "9971.14"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.04037680081271547759033060562",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.04037680081271547759033060562"
+          },
+          "growth": "0.22973515413437556",
+          "growth_6dp": "0.229735",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1915812572213617191326534847",
+            "inner_mae_alpha_1": "0.1667966774437185619298562819",
+            "inner_mae_alpha_10": "0.121690337707686849716355497",
+            "inner_mae_alpha_100": "0.1054629781014361131229489036",
+            "inner_scored": "13",
+            "n_train": "15"
+          },
+          "name": "ridge",
+          "point": "10404.85"
+        },
+        "model_reason": null,
+        "n_train": 15,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "2023.950000",
+        "actual_available_at": "2023-11-09T12:00:00Z",
+        "actual_obs_id": 656,
+        "as_of": "2023-10-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.0006225450233454383754539390795",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.0006225450233454383754539390795"
+          },
+          "method": "ttm_yoy",
+          "point": "2025.21"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.1107092566515971244348921663",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.1107092566515971244348921663"
+          },
+          "growth": "0.23256716409438233",
+          "growth_6dp": "0.232567",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1915812572213617191326534847",
+            "inner_mae_alpha_1": "0.1667966774437185619298562819",
+            "inner_mae_alpha_10": "0.121690337707686849716355497",
+            "inner_mae_alpha_100": "0.1054629781014361131229489036",
+            "inner_scored": "13",
+            "n_train": "15"
+          },
+          "name": "ridge",
+          "point": "1799.88"
+        },
+        "model_reason": null,
+        "n_train": 15,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "14151.530000",
+        "actual_available_at": "2024-02-09T12:00:00Z",
+        "actual_obs_id": 635,
+        "as_of": "2023-12-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05389805907912430670040624583",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05389805907912430670040624583"
+          },
+          "method": "ttm_yoy",
+          "point": "14914.27"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1114685125919246894152081082",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.1114685125919246894152081082"
+          },
+          "growth": "0.22847908420623242",
+          "growth_6dp": "0.228479",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1709301599051976074860251671",
+            "inner_mae_alpha_1": "0.1507647510077059960087524399",
+            "inner_mae_alpha_10": "0.1145037533335958173352830521",
+            "inner_mae_alpha_100": "0.102903221403835748228140195",
+            "inner_scored": "16",
+            "n_train": "18"
+          },
+          "name": "ridge",
+          "point": "15728.98"
+        },
+        "model_reason": null,
+        "n_train": 18,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "13052.310000",
+        "actual_available_at": "2024-02-09T12:00:00Z",
+        "actual_obs_id": 679,
+        "as_of": "2023-12-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05833450170889290861157909979",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05833450170889290861157909979"
+          },
+          "method": "ttm_yoy",
+          "point": "13813.71"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.09157995787718802265652593296",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.09157995787718802265652593296"
+          },
+          "growth": "0.22847908541872566",
+          "growth_6dp": "0.228479",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1709301599051976074860251671",
+            "inner_mae_alpha_1": "0.1507647510077059960087524399",
+            "inner_mae_alpha_10": "0.1145037533335958173352830521",
+            "inner_mae_alpha_100": "0.102903221403835748228140195",
+            "inner_scored": "16",
+            "n_train": "18"
+          },
+          "name": "ridge",
+          "point": "14247.64"
+        },
+        "model_reason": null,
+        "n_train": 18,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "2383.090000",
+        "actual_available_at": "2024-02-09T12:00:00Z",
+        "actual_obs_id": 657,
+        "as_of": "2024-01-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05544062540651003529031635398",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05544062540651003529031635398"
+          },
+          "method": "ttm_yoy",
+          "point": "2515.21"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06577594635536215585647205939",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.06577594635536215585647205939"
+          },
+          "growth": "0.23836286305945295",
+          "growth_6dp": "0.238363",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1709301599051976074860251671",
+            "inner_mae_alpha_1": "0.1507647510077059960087524399",
+            "inner_mae_alpha_10": "0.1145037533335958173352830521",
+            "inner_mae_alpha_100": "0.102903221403835748228140195",
+            "inner_scored": "16",
+            "n_train": "18"
+          },
+          "name": "ridge",
+          "point": "2226.34"
+        },
+        "model_reason": null,
+        "n_train": 18,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "13028.610000",
+        "actual_available_at": "2024-05-10T12:00:00Z",
+        "actual_obs_id": 636,
+        "as_of": "2024-03-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.007010724858599651075594403394",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.007010724858599651075594403394"
+          },
+          "method": "ttm_yoy",
+          "point": "12937.27"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.07608716509282264186279273077",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.07608716509282264186279273077"
+          },
+          "growth": "0.24268329970245997",
+          "growth_6dp": "0.242683",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1553168758873113249300172204",
+            "inner_mae_alpha_1": "0.1388585962584784057912612396",
+            "inner_mae_alpha_10": "0.1103952980860173290136028078",
+            "inner_mae_alpha_100": "0.1033390594818304597654825071",
+            "inner_scored": "19",
+            "n_train": "21"
+          },
+          "name": "ridge",
+          "point": "14019.92"
+        },
+        "model_reason": null,
+        "n_train": 21,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "9980.960000",
+        "actual_available_at": "2024-05-10T12:00:00Z",
+        "actual_obs_id": 680,
+        "as_of": "2024-03-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.001079054519805710071977044292",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.001079054519805710071977044292"
+          },
+          "method": "ttm_yoy",
+          "point": "9970.19"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06010644266683765890255045607",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06010644266683765890255045607"
+          },
+          "growth": "0.24268329593719923",
+          "growth_6dp": "0.242683",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1553168758873113249300172204",
+            "inner_mae_alpha_1": "0.1388585962584784057912612396",
+            "inner_mae_alpha_10": "0.1103952980860173290136028078",
+            "inner_mae_alpha_100": "0.1033390594818304597654825071",
+            "inner_scored": "19",
+            "n_train": "21"
+          },
+          "name": "ridge",
+          "point": "10580.88"
+        },
+        "model_reason": null,
+        "n_train": 21,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "2439.920000",
+        "actual_available_at": "2024-05-10T12:00:00Z",
+        "actual_obs_id": 658,
+        "as_of": "2024-04-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.007377291058723236827436965146",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.007377291058723236827436965146"
+          },
+          "method": "ttm_yoy",
+          "point": "2457.92"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY24",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.09748680284599495065411980721",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.09748680284599495065411980721"
+          },
+          "growth": "0.23611267353979348",
+          "growth_6dp": "0.236113",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1553168758873113249300172204",
+            "inner_mae_alpha_1": "0.1388585962584784057912612396",
+            "inner_mae_alpha_10": "0.1103952980860173290136028078",
+            "inner_mae_alpha_100": "0.1033390594818304597654825071",
+            "inner_scored": "19",
+            "n_train": "21"
+          },
+          "name": "ridge",
+          "point": "2202.06"
+        },
+        "model_reason": null,
+        "n_train": 21,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "12322.980000",
+        "actual_available_at": "2024-08-09T12:00:00Z",
+        "actual_obs_id": 637,
+        "as_of": "2024-06-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01501016799507911235756286223",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.01501016799507911235756286223"
+          },
+          "method": "ttm_yoy",
+          "point": "12138.01"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06877070319029974892436732024",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06877070319029974892436732024"
+          },
+          "growth": "0.2368246789738801",
+          "growth_6dp": "0.236825",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1504108950528072036963423870",
+            "inner_mae_alpha_1": "0.1360099819016915467128713127",
+            "inner_mae_alpha_10": "0.1105278360473057335867117580",
+            "inner_mae_alpha_100": "0.1027541485650132119633351346",
+            "inner_scored": "22",
+            "n_train": "24"
+          },
+          "name": "ridge",
+          "point": "13170.44"
+        },
+        "model_reason": null,
+        "n_train": 24,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "10022.340000",
+        "actual_available_at": "2024-08-09T12:00:00Z",
+        "actual_obs_id": 681,
+        "as_of": "2024-06-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.02188510866723739166701588651",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.02188510866723739166701588651"
+          },
+          "method": "ttm_yoy",
+          "point": "9803.00"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.04078189325047843118473330579",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.04078189325047843118473330579"
+          },
+          "growth": "0.2368246669645579",
+          "growth_6dp": "0.236825",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1504108950528072036963423870",
+            "inner_mae_alpha_1": "0.1360099819016915467128713127",
+            "inner_mae_alpha_10": "0.1105278360473057335867117580",
+            "inner_mae_alpha_100": "0.1027541485650132119633351346",
+            "inner_scored": "22",
+            "n_train": "24"
+          },
+          "name": "ridge",
+          "point": "10431.07"
+        },
+        "model_reason": null,
+        "n_train": 24,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "2459.660000",
+        "actual_available_at": "2024-08-09T12:00:00Z",
+        "actual_obs_id": 659,
+        "as_of": "2024-07-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.02260068464747160176609775335",
+            "called_it": true,
+            "direction": "under",
+            "error": "-0.02260068464747160176609775335"
+          },
+          "method": "ttm_yoy",
+          "point": "2404.07"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1128570615450915980257433954",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.1128570615450915980257433954"
+          },
+          "growth": "0.24153837694173094",
+          "growth_6dp": "0.241538",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1504108950528072036963423870",
+            "inner_mae_alpha_1": "0.1360099819016915467128713127",
+            "inner_mae_alpha_10": "0.1105278360473057335867117580",
+            "inner_mae_alpha_100": "0.1027541485650132119633351346",
+            "inner_scored": "22",
+            "n_train": "24"
+          },
+          "name": "ridge",
+          "point": "2182.07"
+        },
+        "model_reason": null,
+        "n_train": 24,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "13933.300000",
+        "actual_available_at": "2024-11-09T12:00:00Z",
+        "actual_obs_id": 638,
+        "as_of": "2024-09-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05295084438001047849396768892",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.05295084438001047849396768892"
+          },
+          "method": "ttm_yoy",
+          "point": "13195.52"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.03907114610322034263239864210",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.03907114610322034263239864210"
+          },
+          "growth": "0.25287668742412006",
+          "growth_6dp": "0.252877",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1426875369298675293330605584",
+            "inner_mae_alpha_1": "0.1302487120887939851876060130",
+            "inner_mae_alpha_10": "0.1085366866056686760365856048",
+            "inner_mae_alpha_100": "0.1019480979262801814080141762",
+            "inner_scored": "25",
+            "n_train": "27"
+          },
+          "name": "ridge",
+          "point": "14477.69"
+        },
+        "model_reason": null,
+        "n_train": 27,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "12412.780000",
+        "actual_available_at": "2024-11-09T12:00:00Z",
+        "actual_obs_id": 682,
+        "as_of": "2024-09-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.06258710780340906710664331439",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.06258710780340906710664331439"
+          },
+          "method": "ttm_yoy",
+          "point": "11635.90"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.009449132265294317630699972126",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.009449132265294317630699972126"
+          },
+          "growth": "0.25287669337240815",
+          "growth_6dp": "0.252877",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1426875369298675293330605584",
+            "inner_mae_alpha_1": "0.1302487120887939851876060130",
+            "inner_mae_alpha_10": "0.1085366866056686760365856048",
+            "inner_mae_alpha_100": "0.1019480979262801814080141762",
+            "inner_scored": "25",
+            "n_train": "27"
+          },
+          "name": "ridge",
+          "point": "12530.07"
+        },
+        "model_reason": null,
+        "n_train": 27,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "2947.950000",
+        "actual_available_at": "2024-11-09T12:00:00Z",
+        "actual_obs_id": 660,
+        "as_of": "2024-10-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05995352702725622890483217151",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.05995352702725622890483217151"
+          },
+          "method": "ttm_yoy",
+          "point": "2771.21"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1443138452144710731186078461",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.1443138452144710731186078461"
+          },
+          "growth": "0.2463347320029276",
+          "growth_6dp": "0.246335",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1426875369298675293330605584",
+            "inner_mae_alpha_1": "0.1302487120887939851876060130",
+            "inner_mae_alpha_10": "0.1085366866056686760365856048",
+            "inner_mae_alpha_100": "0.1019480979262801814080141762",
+            "inner_scored": "25",
+            "n_train": "27"
+          },
+          "name": "ridge",
+          "point": "2522.52"
+        },
+        "model_reason": null,
+        "n_train": 27,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "16084.260000",
+        "actual_available_at": "2025-02-09T12:00:00Z",
+        "actual_obs_id": 639,
+        "as_of": "2024-12-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01567557351099770831856734472",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01567557351099770831856734472"
+          },
+          "method": "ttm_yoy",
+          "point": "16336.39"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.08343249860422549747392792705",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.08343249860422549747392792705"
+          },
+          "growth": "0.23140091025217868",
+          "growth_6dp": "0.231401",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1403468842014449132762027412",
+            "inner_mae_alpha_1": "0.1289582467371247092177611828",
+            "inner_mae_alpha_10": "0.1082789014339110374757786755",
+            "inner_mae_alpha_100": "0.1006289971085336354859827571",
+            "inner_scored": "28",
+            "n_train": "30"
+          },
+          "name": "ridge",
+          "point": "17426.21"
+        },
+        "model_reason": null,
+        "n_train": 30,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "15171.500000",
+        "actual_available_at": "2025-02-09T12:00:00Z",
+        "actual_obs_id": 683,
+        "as_of": "2024-12-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01479089081501499522130310121",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01479089081501499522130310121"
+          },
+          "method": "ttm_yoy",
+          "point": "15395.90"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.05939623636423557327884520318",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05939623636423557327884520318"
+          },
+          "growth": "0.23140090098543917",
+          "growth_6dp": "0.231401",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1403468842014449132762027412",
+            "inner_mae_alpha_1": "0.1289582467371247092177611828",
+            "inner_mae_alpha_10": "0.1082789014339110374757786755",
+            "inner_mae_alpha_100": "0.1006289971085336354859827571",
+            "inner_scored": "28",
+            "n_train": "30"
+          },
+          "name": "ridge",
+          "point": "16072.63"
+        },
+        "model_reason": null,
+        "n_train": 30,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "3260.420000",
+        "actual_available_at": "2025-02-09T12:00:00Z",
+        "actual_obs_id": 661,
+        "as_of": "2025-01-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01589059078278258629256353476",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01589059078278258629256353476"
+          },
+          "method": "ttm_yoy",
+          "point": "3312.23"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.09552143588862784549229853823",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.09552143588862784549229853823"
+          },
+          "growth": "0.23746230772680957",
+          "growth_6dp": "0.237462",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1403468842014449132762027412",
+            "inner_mae_alpha_1": "0.1289582467371247092177611828",
+            "inner_mae_alpha_10": "0.1082789014339110374757786755",
+            "inner_mae_alpha_100": "0.1006289971085336354859827571",
+            "inner_scored": "28",
+            "n_train": "30"
+          },
+          "name": "ridge",
+          "point": "2948.98"
+        },
+        "model_reason": null,
+        "n_train": 30,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "14935.460000",
+        "actual_available_at": "2025-05-10T12:00:00Z",
+        "actual_obs_id": 640,
+        "as_of": "2025-03-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01390449306549647617147379458",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01390449306549647617147379458"
+          },
+          "method": "ttm_yoy",
+          "point": "15143.13"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.06334187229586500850994880640",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06334187229586500850994880640"
+          },
+          "growth": "0.2189710979921423",
+          "growth_6dp": "0.218971",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1359516665556081442740871263",
+            "inner_mae_alpha_1": "0.1256503620466249712535592671",
+            "inner_mae_alpha_10": "0.1069609666826559809704782928",
+            "inner_mae_alpha_100": "0.1004891342551023943345335923",
+            "inner_scored": "31",
+            "n_train": "33"
+          },
+          "name": "ridge",
+          "point": "15881.50"
+        },
+        "model_reason": null,
+        "n_train": 33,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "11648.160000",
+        "actual_available_at": "2025-05-10T12:00:00Z",
+        "actual_obs_id": 684,
+        "as_of": "2025-03-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01936786582601887336712407797",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01936786582601887336712407797"
+          },
+          "method": "ttm_yoy",
+          "point": "11873.76"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.04449973214653644867515556105",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.04449973214653644867515556105"
+          },
+          "growth": "0.2189711234055271",
+          "growth_6dp": "0.218971",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1359516665556081442740871263",
+            "inner_mae_alpha_1": "0.1256503620466249712535592671",
+            "inner_mae_alpha_10": "0.1069609666826559809704782928",
+            "inner_mae_alpha_100": "0.1004891342551023943345335923",
+            "inner_scored": "31",
+            "n_train": "33"
+          },
+          "name": "ridge",
+          "point": "12166.50"
+        },
+        "model_reason": null,
+        "n_train": 33,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "3337.120000",
+        "actual_available_at": "2025-05-10T12:00:00Z",
+        "actual_obs_id": 662,
+        "as_of": "2025-04-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.02208491154049000335618737115",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.02208491154049000335618737115"
+          },
+          "method": "ttm_yoy",
+          "point": "3410.82"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY25",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.09407513065157980534113247351",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.09407513065157980534113247351"
+          },
+          "growth": "0.2390494342028086",
+          "growth_6dp": "0.239049",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1359516665556081442740871263",
+            "inner_mae_alpha_1": "0.1256503620466249712535592671",
+            "inner_mae_alpha_10": "0.1069609666826559809704782928",
+            "inner_mae_alpha_100": "0.1004891342551023943345335923",
+            "inner_scored": "31",
+            "n_train": "33"
+          },
+          "name": "ridge",
+          "point": "3023.18"
+        },
+        "model_reason": null,
+        "n_train": 33,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "13551.430000",
+        "actual_available_at": "2025-08-09T12:00:00Z",
+        "actual_obs_id": 641,
+        "as_of": "2025-06-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05466507962628298268153250247",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05466507962628298268153250247"
+          },
+          "method": "ttm_yoy",
+          "point": "14292.22"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1218978366120771018261541402",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.1218978366120771018261541402"
+          },
+          "growth": "0.2337374097078426",
+          "growth_6dp": "0.233737",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1293771672696663709988562352",
+            "inner_mae_alpha_1": "0.1200602886204245444213161283",
+            "inner_mae_alpha_10": "0.1035270267658852056338011223",
+            "inner_mae_alpha_100": "0.09911171249725068075985154247",
+            "inner_scored": "34",
+            "n_train": "36"
+          },
+          "name": "ridge",
+          "point": "15203.32"
+        },
+        "model_reason": null,
+        "n_train": 36,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "11170.210000",
+        "actual_available_at": "2025-08-09T12:00:00Z",
+        "actual_obs_id": 685,
+        "as_of": "2025-06-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.06571854960649799779950421702",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06571854960649799779950421702"
+          },
+          "method": "ttm_yoy",
+          "point": "11904.30"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1069568074369237462858800327",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.1069568074369237462858800327"
+          },
+          "growth": "0.23373742407726925",
+          "growth_6dp": "0.233737",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1293771672696663709988562352",
+            "inner_mae_alpha_1": "0.1200602886204245444213161283",
+            "inner_mae_alpha_10": "0.1035270267658852056338011223",
+            "inner_mae_alpha_100": "0.09911171249725068075985154247",
+            "inner_scored": "34",
+            "n_train": "36"
+          },
+          "name": "ridge",
+          "point": "12364.94"
+        },
+        "model_reason": null,
+        "n_train": 36,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "3220.620000",
+        "actual_available_at": "2025-08-09T12:00:00Z",
+        "actual_obs_id": 663,
+        "as_of": "2025-07-03T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.06555880544739832703019915420",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06555880544739832703019915420"
+          },
+          "method": "ttm_yoy",
+          "point": "3431.76"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.06388210965590476367904316560",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.06388210965590476367904316560"
+          },
+          "growth": "0.2257305294383888",
+          "growth_6dp": "0.225731",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1293771672696663709988562352",
+            "inner_mae_alpha_1": "0.1200602886204245444213161283",
+            "inner_mae_alpha_10": "0.1035270267658852056338011223",
+            "inner_mae_alpha_100": "0.09911171249725068075985154247",
+            "inner_scored": "34",
+            "n_train": "36"
+          },
+          "name": "ridge",
+          "point": "3014.88"
+        },
+        "model_reason": null,
+        "n_train": 36,
+        "ticker": "ETERNAL"
+      },
+      {
+        "actual": "16489.230000",
+        "actual_available_at": "2025-11-09T12:00:00Z",
+        "actual_obs_id": 642,
+        "as_of": "2025-09-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.03178256352782998357109458719",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.03178256352782998357109458719"
+          },
+          "method": "ttm_yoy",
+          "point": "15965.16"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.04503606293319942774768742992",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.04503606293319942774768742992"
+          },
+          "growth": "0.23673800643381282",
+          "growth_6dp": "0.236738",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1278380405302268449394092940",
+            "inner_mae_alpha_1": "0.1193320578959169043005886552",
+            "inner_mae_alpha_10": "0.1043614607610188589282775686",
+            "inner_mae_alpha_100": "0.1003133278217118747197833601",
+            "inner_scored": "37",
+            "n_train": "39"
+          },
+          "name": "ridge",
+          "point": "17231.84"
+        },
+        "model_reason": null,
+        "n_train": 39,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "15052.480000",
+        "actual_available_at": "2025-11-09T12:00:00Z",
+        "actual_obs_id": 686,
+        "as_of": "2025-09-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.03467402049363294287718701503",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.03467402049363294287718701503"
+          },
+          "method": "ttm_yoy",
+          "point": "14530.55"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.01985586428282914177597312868",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01985586428282914177597312868"
+          },
+          "growth": "0.2367379814517428",
+          "growth_6dp": "0.236738",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1278380405302268449394092940",
+            "inner_mae_alpha_1": "0.1193320578959169043005886552",
+            "inner_mae_alpha_10": "0.1043614607610188589282775686",
+            "inner_mae_alpha_100": "0.1003133278217118747197833601",
+            "inner_scored": "37",
+            "n_train": "39"
+          },
+          "name": "ridge",
+          "point": "15351.36"
+        },
+        "model_reason": null,
+        "n_train": 39,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "19363.100000",
+        "actual_available_at": "2026-02-09T12:00:00Z",
+        "actual_obs_id": 643,
+        "as_of": "2025-12-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05082037483667387969901513704",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.05082037483667387969901513704"
+          },
+          "method": "ttm_yoy",
+          "point": "18379.06"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.03837402068883598184175054614",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.03837402068883598184175054614"
+          },
+          "growth": "0.25005073876522427",
+          "growth_6dp": "0.250051",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1236319648079666913872444638",
+            "inner_mae_alpha_1": "0.1155123219549297915504146269",
+            "inner_mae_alpha_10": "0.1009689477744506977356579551",
+            "inner_mae_alpha_100": "0.09671941432338665883413051064",
+            "inner_scored": "39",
+            "n_train": "41"
+          },
+          "name": "ridge",
+          "point": "20106.14"
+        },
+        "model_reason": null,
+        "n_train": 41,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "18824.510000",
+        "actual_available_at": "2026-02-09T12:00:00Z",
+        "actual_obs_id": 687,
+        "as_of": "2025-12-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.05980500953278465149956094475",
+            "called_it": false,
+            "direction": "under",
+            "error": "-0.05980500953278465149956094475"
+          },
+          "method": "ttm_yoy",
+          "point": "17698.71"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.007470579579495030680745474915",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.007470579579495030680745474915"
+          },
+          "growth": "0.25005071014632224",
+          "growth_6dp": "0.250051",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1236319648079666913872444638",
+            "inner_mae_alpha_1": "0.1155123219549297915504146269",
+            "inner_mae_alpha_10": "0.1009689477744506977356579551",
+            "inner_mae_alpha_100": "0.09671941432338665883413051064",
+            "inner_scored": "39",
+            "n_train": "41"
+          },
+          "name": "ridge",
+          "point": "18965.14"
+        },
+        "model_reason": null,
+        "n_train": 41,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "16888.160000",
+        "actual_available_at": "2026-05-10T12:00:00Z",
+        "actual_obs_id": 644,
+        "as_of": "2026-03-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.02764777216700931303350986727",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.02764777216700931303350986727"
+          },
+          "method": "ttm_yoy",
+          "point": "17355.08"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.08570086972174588587507460848",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.08570086972174588587507460848"
+          },
+          "growth": "0.22764835779489542",
+          "growth_6dp": "0.227648",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1192364856365854560926772551",
+            "inner_mae_alpha_1": "0.1114886322059366879552049713",
+            "inner_mae_alpha_10": "0.09753817002739830567574218998",
+            "inner_mae_alpha_100": "0.09318175219172900159867949895",
+            "inner_scored": "41",
+            "n_train": "43"
+          },
+          "name": "ridge",
+          "point": "18335.49"
+        },
+        "model_reason": null,
+        "n_train": 43,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "13495.720000",
+        "actual_available_at": "2026-05-10T12:00:00Z",
+        "actual_obs_id": 688,
+        "as_of": "2026-03-29T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.02828896865080188385651154588",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.02828896865080188385651154588"
+          },
+          "method": "ttm_yoy",
+          "point": "13877.50"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.05958333456829276244616811848",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.05958333456829276244616811848"
+          },
+          "growth": "0.22764833492791647",
+          "growth_6dp": "0.227648",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1192364856365854560926772551",
+            "inner_mae_alpha_1": "0.1114886322059366879552049713",
+            "inner_mae_alpha_10": "0.09753817002739830567574218998",
+            "inner_mae_alpha_100": "0.09318175219172900159867949895",
+            "inner_scored": "41",
+            "n_train": "43"
+          },
+          "name": "ridge",
+          "point": "14299.84"
+        },
+        "model_reason": null,
+        "n_train": 43,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "15634.200000",
+        "actual_available_at": "2026-08-09T12:00:00Z",
+        "actual_obs_id": 645,
+        "as_of": "2026-06-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.003223062260940758081641529467",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.003223062260940758081641529467"
+          },
+          "method": "ttm_yoy",
+          "point": "15684.59"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.02914124163692417904337925829",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.02914124163692417904337925829"
+          },
+          "growth": "0.187313696801877",
+          "growth_6dp": "0.187314",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1155947226888321888584731106",
+            "inner_mae_alpha_1": "0.1082966329997413610994879098",
+            "inner_mae_alpha_10": "0.09557940731467742729813967642",
+            "inner_mae_alpha_100": "0.09249024604152431689907990126",
+            "inner_scored": "43",
+            "n_train": "45"
+          },
+          "name": "ridge",
+          "point": "16089.80"
+        },
+        "model_reason": null,
+        "n_train": 45,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "13131.040000",
+        "actual_available_at": "2026-08-09T12:00:00Z",
+        "actual_obs_id": 689,
+        "as_of": "2026-06-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.01108594597229160828083685679",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01108594597229160828083685679"
+          },
+          "method": "ttm_yoy",
+          "point": "13276.61"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": true,
+          "grade": {
+            "abs_error": "0.01001443906956341614982514713",
+            "called_it": true,
+            "direction": "over",
+            "error": "0.01001443906956341614982514713"
+          },
+          "growth": "0.1873137015759967",
+          "growth_6dp": "0.187314",
+          "lower_abs_error_than_baseline": true,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1155947226888321888584731106",
+            "inner_mae_alpha_1": "0.1082966329997413610994879098",
+            "inner_mae_alpha_10": "0.09557940731467742729813967642",
+            "inner_mae_alpha_100": "0.09249024604152431689907990126",
+            "inner_scored": "43",
+            "n_train": "45"
+          },
+          "name": "ridge",
+          "point": "13262.54"
+        },
+        "model_reason": null,
+        "n_train": 45,
+        "ticker": "TITAN"
+      },
+      {
+        "actual": "18119.270000",
+        "actual_available_at": "2026-11-09T12:00:00Z",
+        "actual_obs_id": 646,
+        "as_of": "2026-09-27T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.06357044185554936815887174263",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.06357044185554936815887174263"
+          },
+          "method": "ttm_yoy",
+          "point": "19271.12"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.1052890099877092178658411735",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.1052890099877092178658411735"
+          },
+          "growth": "0.21455242825139376",
+          "growth_6dp": "0.214552",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1143922996029182372603415551",
+            "inner_mae_alpha_1": "0.1071889163798280960684223632",
+            "inner_mae_alpha_10": "0.09353405386351647065824516247",
+            "inner_mae_alpha_100": "0.08934849120800838579687576731",
+            "inner_scored": "45",
+            "n_train": "47"
+          },
+          "name": "ridge",
+          "point": "20027.03"
+        },
+        "model_reason": null,
+        "n_train": 47,
+        "ticker": "DMART"
+      },
+      {
+        "actual": "16795.290000",
+        "actual_available_at": "2026-11-09T12:00:00Z",
+        "actual_obs_id": 690,
+        "as_of": "2026-09-28T17:47:00Z",
+        "baseline": {
+          "grade": {
+            "abs_error": "0.07584447782681930469792423947",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.07584447782681930469792423947"
+          },
+          "method": "ttm_yoy",
+          "point": "18069.12"
+        },
+        "data_kind": "SYNTHETIC",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "model": {
+          "direction_correct": false,
+          "grade": {
+            "abs_error": "0.08852124613507715555968369704",
+            "called_it": false,
+            "direction": "over",
+            "error": "0.08852124613507715555968369704"
+          },
+          "growth": "0.2145524178388166",
+          "growth_6dp": "0.214552",
+          "lower_abs_error_than_baseline": false,
+          "metadata": {
+            "alpha": "100",
+            "alpha_rule": "inner expanding split, mean absolute error, tie to the larger alpha",
+            "features_dropped": "trends_yoy",
+            "features_used": "gst_nat_yoy|gst_state_yoy|q_of_fy_2|q_of_fy_3|q_of_fy_4|break_in_window",
+            "inner_mae_alpha_0.1": "0.1143922996029182372603415551",
+            "inner_mae_alpha_1": "0.1071889163798280960684223632",
+            "inner_mae_alpha_10": "0.09353405386351647065824516247",
+            "inner_mae_alpha_100": "0.08934849120800838579687576731",
+            "inner_scored": "45",
+            "n_train": "47"
+          },
+          "name": "ridge",
+          "point": "18282.03"
+        },
+        "model_reason": null,
+        "n_train": 47,
+        "ticker": "TITAN"
+      }
+    ],
+    "skipped": [
+      {
+        "as_of": "2021-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY20|Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2021-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY20|Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2021-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY20|Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2021-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2021-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2021-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY20|Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2021-12-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2021-12-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2022-01-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY20|Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2022-03-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q4FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2022-03-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q4FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2022-04-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY20|Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q4FY22",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2022-06-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2022-06-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2022-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q1FY21|Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q1FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2022-09-27T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2022-09-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2022-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q2FY21|Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q2FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2022-12-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2022-12-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2023-01-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q3FY21|Q4FY21",
+        "fiscal_quarter": "Q3FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2023-03-28T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY21",
+        "fiscal_quarter": "Q4FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "DMART"
+      },
+      {
+        "as_of": "2023-03-29T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY21",
+        "fiscal_quarter": "Q4FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "TITAN"
+      },
+      {
+        "as_of": "2023-04-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "Q4FY21",
+        "fiscal_quarter": "Q4FY23",
+        "label": "BACKTEST",
+        "reason": "missing_seed_quarter",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2025-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "yoy pair Q2FY26/Q2FY25 touches the break",
+        "fiscal_quarter": "Q2FY26",
+        "label": "BACKTEST",
+        "reason": "excluded:eternal-blinkit-inventory",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-01-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "yoy pair Q3FY26/Q3FY25 touches the break",
+        "fiscal_quarter": "Q3FY26",
+        "label": "BACKTEST",
+        "reason": "excluded:eternal-blinkit-inventory",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-04-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "yoy pair Q4FY26/Q4FY25 touches the break",
+        "fiscal_quarter": "Q4FY26",
+        "label": "BACKTEST",
+        "reason": "excluded:eternal-blinkit-inventory",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-07-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "yoy pair Q1FY27/Q1FY26 touches the break",
+        "fiscal_quarter": "Q1FY27",
+        "label": "BACKTEST",
+        "reason": "excluded:eternal-blinkit-inventory",
+        "ticker": "ETERNAL"
+      },
+      {
+        "as_of": "2026-10-03T17:47:00Z",
+        "data_kind": "SYNTHETIC",
+        "detail": "yoy pair Q2FY27/Q2FY26 touches the break",
+        "fiscal_quarter": "Q2FY27",
+        "label": "BACKTEST",
+        "reason": "excluded:eternal-blinkit-inventory",
+        "ticker": "ETERNAL"
+      }
+    ]
+  },
+  "title": "Backtest (Phase 3): BACKTEST results, not live calls"
+}

@@ -17,16 +17,23 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 import time_machine
+from calledit_data.db.schema import collector_runs, observations, predictions, reveal_events
 from calledit_data.db.settings import get_settings
 from calledit_data.pit.reader import PointInTimeReader
 from calledit_data.seed.loader import SeedCompanyRules, load_seed
 from nowcaster.backtest import BacktestReport, WalkForward
 from nowcaster.backtest_report import (
+    GST_NOTE,
     HEAD_TO_HEAD_ZERO,
+    REAL_ZERO_OPENING,
     SYNTHETIC_HEADING,
+    TITLE,
+    TRENDS_NOTE,
     Inventory,
     head_to_head_text,
+    opening_line,
     read_inventory,
+    render_json,
     render_markdown,
 )
 from nowcaster.cli import app
@@ -51,6 +58,14 @@ def _load_real_seed(engine: sa.Engine) -> None:
         engine, REAL_SEED, rules, get_settings(), now=NOW, dry_run=False, require_verified=True
     )
     assert loaded.ok and loaded.observations_inserted == 24, loaded.errors
+
+
+def _store_counts(engine: sa.Engine) -> tuple[int, ...]:
+    with engine.connect() as conn:
+        return tuple(
+            int(conn.execute(sa.select(sa.func.count()).select_from(table)).scalar_one())
+            for table in (predictions, observations, reveal_events, collector_runs)
+        )
 
 
 def _invoke(args: list[str]) -> Result:
@@ -84,9 +99,11 @@ def test_backtest_command_writes_both_report_files(
 ) -> None:
     monkeypatch.setenv("CALLEDIT_UNIVERSE_PATH", str(UNIVERSE_PATH))
     _load_real_seed(migrated_db)
+    before = _store_counts(migrated_db)
     out = tmp_path / "OUT"
     result = _invoke(["backtest", "--out", str(out)])
     assert result.exit_code == 0, result.output
+    assert _store_counts(migrated_db) == before, "the command must write nothing to the store"
     md = (out / "backtest-phase3.md").read_bytes()
     raw = (out / "backtest-phase3.json").read_bytes()
     assert b"\r" not in md and b"\r" not in raw
@@ -102,6 +119,18 @@ def test_backtest_command_writes_both_report_files(
     assert {"error", "abs_error", "called_it", "direction"} <= set(graded[0]["model"]["grade"])
     assert synthetic["leakage_violations"] == 0
     assert "DATABASE_URL" not in result.output and "sqlite:" not in result.output
+    # Every row of either section is labelled BACKTEST and carries its data kind.
+    for section, kind in ((real, "REAL"), (synthetic, "SYNTHETIC")):
+        for key in ("rows", "skipped", "folds"):
+            for item in section[key]:
+                assert item["label"] == "BACKTEST" and item["data_kind"] == kind, (key, item)
+    assert len(real["skipped"]) == 24
+    assert {item["reason"] for item in real["skipped"]} == {"missing_seed_quarter"}
+    text = md.decode("ascii")
+    assert text.splitlines()[0] == f"# {TITLE}"
+    assert text.splitlines()[2] == REAL_ZERO_OPENING
+    assert SYNTHETIC_HEADING in text
+    _assert_no_win_language(text)
 
 
 # --- Test 3: failures -----------------------------------------------------------------------
@@ -223,3 +252,53 @@ def test_markdown_never_uses_win_language(
     real, inventory = _real(migrated_db)
     markdown = render_markdown(real, _with_head_to_head(synthetic_report, folds, lower), inventory)
     _assert_no_win_language(markdown)
+
+
+# --- Task 3: the honest text ----------------------------------------------------------------
+
+
+def test_real_section_states_zero_folds_and_the_reasons(
+    migrated_db: sa.Engine, synthetic_report: BacktestReport
+) -> None:
+    real, inventory = _real(migrated_db)
+    assert real.rows == ()
+    markdown = render_markdown(real, synthetic_report, inventory)
+    lines = markdown.splitlines()
+    assert lines[0] == f"# {TITLE}"
+    assert lines[1] == ""
+    assert lines[2] == REAL_ZERO_OPENING
+    real_part, synthetic_part = markdown.split(f"## {SYNTHETIC_HEADING}", 1)
+    assert "No historical quarter can be backtested" in real_part
+    assert "the verified seed (8 quarters per company, Q3FY25..Q2FY27) is too short" in real_part
+    assert real_part.count("missing_seed_quarter") == 24
+    assert "Graded folds per company: DMART 0, ETERNAL 0, TITAN 0." in real_part
+    assert "GST rows: none visible at the horizon" in real_part
+    assert "Trends rows: none visible at the horizon" in real_part
+    # Trends contributes nothing; GST backfill is not point-in-time (owner addendum, item 2).
+    assert TRENDS_NOTE in real_part and GST_NOTE in real_part
+    assert "baseline plus GST features only" in TRENDS_NOTE
+    assert "03-DATA-GAP.md" in GST_NOTE and "lookahead" in GST_NOTE
+    assert "SYNTHETIC - NOT REAL DATA" in f"## {SYNTHETIC_HEADING}"
+    assert "SYNTHETIC harness validation" in synthetic_part
+    assert "baseline-only rule" in synthetic_part
+    assert "Trends features are missing in every historical fold (P-05)" in synthetic_part
+    document = json.loads(render_json(real, synthetic_report, inventory))
+    assert document["opening"] == REAL_ZERO_OPENING
+    assert document["real"]["zero_fold_statement"].startswith(
+        "No historical quarter can be backtested"
+    )
+
+
+def test_opening_line_is_derived_from_the_real_folds(
+    migrated_db: sa.Engine, synthetic_report: BacktestReport
+) -> None:
+    real, _ = _real(migrated_db)
+    assert opening_line(real) == REAL_ZERO_OPENING
+    counted = dict(real.by_company)
+    dmart = counted["DMART"]
+    counted["DMART"] = dataclasses.replace(dmart, baseline=dataclasses.replace(dmart.baseline, n=3))
+    pretend = dataclasses.replace(real, by_company=counted)
+    line = opening_line(pretend)
+    assert line != REAL_ZERO_OPENING
+    assert "DMART 3, ETERNAL 0, TITAN 0" in line
+    assert "0 folds per company" not in line
