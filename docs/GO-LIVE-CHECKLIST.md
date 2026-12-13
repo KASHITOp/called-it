@@ -36,9 +36,24 @@ Run these on a clean checkout of `main`, from the repository root.
    you by email.
 
 4. Decide on the scheduler-delay risk (`docs/OPERATIONS.md`, "Observed scheduler delays"):
-   scheduled runs on this repository have started 11 to 19 hours late. Trigger B keeps 6h13m of
-   margin before each 48-hour deadline. Either accept it and plan to watch the 28 Dec run, or
-   move the final-lock crons earlier in a commit of your own before 28 Dec.
+   scheduled runs on this repository have started 11 to 19 hours late (worst 18h38m). On `main`,
+   trigger B keeps only 6h13m before each 48-hour deadline. Branch `final-lock-margin` (CI green,
+   not merged) moves A to 138h43m and B to 96h13m before each reveal, so each keeps more than 24h
+   even at the worst delay, and widens the watchdog's final alert to 112h. Details:
+   02-14-EVIDENCE.md section 6.5. Choose one:
+   - merge it before Fri 25 Dec 2026 23:47 UTC (its first trigger, DMART A):
+
+     ```powershell
+     git switch main; git merge --ff-only origin/final-lock-margin
+     ```
+
+     (`--ff-only` fails if `main` moved on; then rebase the branch first.) Push, wait for CI green,
+     and watch the first A run.
+   - or keep `main`'s crons and watch the Mon 28 Dec 17:47 UTC A run; if it has not started within
+     a few hours, dispatch the final lock by hand.
+
+   The schedule-to-`workflow_call` path itself is confirmed on GitHub (A4, evidence 6.1), and the
+   storm and the lock-plus-upgrade pair passed (6.2, 6.3).
 
 ## 2. Set the three repository variables (in this order, LOCKS_ENABLED last)
 
