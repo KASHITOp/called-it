@@ -28,3 +28,35 @@
 
 ## Invariants
 `ledger/` unchanged (seq 0-3, head 5ce23711...ef7ed2); LOCKS_ENABLED unset.
+
+## 02-14 rehearsal close-out (status block 8, 2026-12-13/14; `main`)
+(Status blocks 3-7 are on branch `phase-3`; this file on `main` had blocks 1-2 only.)
+Owner-authorized rehearsal dispatches and temporary rehearsal callers on `main`; evidence in
+`.planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md` section 6.
+- Scratch chain recreated: one rehearsal rules record (run 49031470923), owner-approved; no live rules.
+- A4 CONFIRMED: probe run 49094180424 (event schedule), `resolved: event=schedule action=predict
+  mode=rehearsal kind=weekly ticker= quarter=Q3FY27`, success, rehearsal seq 5-7, PASS. It fired
+  11h21m after the first eligible slot, once in about 21h.
+- Storm: 49032422328 / 49032428197 / 49032432634, serialised in group `ledger`, all success, seq 1-3.
+- Pair: lock 49032737079 (seq 4) + watchdog upgrade 49032743390 (`ledger-proofs`, overlapped),
+  both success. The watchdog `check` job was red only because the empty scratch schema had no
+  collector runs (issue #3); closed by collect 49033327211 + watchdog 49033756513.
+- Scratch chain at `rehearsal-ledger` 910c013: PASS, 8 records, head seq 7 `b4b490eb...89f8`.
+- Temporary callers: added b8b93db, removed fbd2251. Gate test `1 passed`; workflow list is the
+  six production workflows.
+- Final-lock margin: not preregistered. Branch `final-lock-margin` (commit 49365cf; CI
+  49035474017 green): A 138h43m / B 96h13m before reveal, watchdog final alert 112h. NOT merged;
+  the owner decides (checklist step 1.4), before Fri 25 Dec 23:47 UTC if adopted.
+- Dropped `calledit_test_01ce6869951d` (test schema, no dependants). Another leftover test schema
+  `calledit_test_b3782b020320` exists, not touched.
+
+### Needs the owner
+1. Merge `final-lock-margin` or not (checklist step 1.4).
+2. R7: confirm the GitHub failure emails arrived (the rehearsal watchdog's red run on
+   2026-12-12 22:11 UTC and issue #3 are recent examples).
+3. Then the go-live variables per docs/GO-LIVE-CHECKLIST.md (LOCKS_ENABLED last). Still unset.
+4. Optionally drop `calledit_test_b3782b020320`, `calledit_rehearsal` and branch `rehearsal-ledger`.
+
+## Invariants (checked 2026-12-13 19:25 UTC)
+`ledger/` byte-identical (ledger.jsonl SHA-256 f226643c...0893, tree dde5b0f0; seq 0-3, head
+5ce23711...ef7ed2); no repository variables set; LOCKS_ENABLED unset locally; `phase-3` / PR #2 untouched.
