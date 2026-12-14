@@ -78,8 +78,9 @@ Issue #1 `watchdog (rehearsal): 1 alert(s)`, labels `watchdog` and `rehearsal`, 
 alerts. Closing this issue." Exactly one issue exists for the two red runs. Daily scheduled
 watchdog runs from 3 Dec to 10 Dec 2026 were all `success`.
 
-**Email receipt: NOT evidenced here.** Whether the owner received the GitHub notification is a
-human confirmation; it is not visible to `gh`.
+**Email receipt (R7): CLOSED.** On 2026-12-14 the owner confirmed in chat that the GitHub failure
+email from the 30 Nov watchdog rehearsal (issue #1) arrived. This is a human confirmation and is
+not visible to `gh`.
 
 ## 4. Final-lock schedule
 
@@ -93,7 +94,7 @@ production callers were not dispatched (`gh run list` shows no run of either).
 - Queue storm and lock plus upgrade pair (must-haves 2 and 3): done, section 6.2 and 6.3.
 - Schedule-to-`workflow_call` path (assumption A4): **CONFIRMED**, section 6.1.
 - Scheduler-delay margin: proposal on branch `final-lock-margin`, section 6.5 (not merged).
-- Still open, human only: the owner's confirmation that the failure email arrived (R7).
+- R7 (owner's confirmation that the failure email arrived): closed 2026-12-14, see section 3.
 
 ## 6. Rehearsal on GitHub, 2026-12-12 and 13 (authorized by the owner, rehearsal mode only)
 

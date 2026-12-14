@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: The Record Runs Itself
 status: executing
-stopped_at: "02-14 awaiting human sign-off"
-last_updated: "2026-12-11T00:00:00.000Z"
-last_activity: 2026-12-11
-last_activity_desc: 02-14 evidence and go-live checklist written; awaiting human sign-off
+stopped_at: "02-14 signed off 2026-12-14; awaiting first live weekly run (LOCKS_ENABLED set by owner)"
+last_updated: "2026-12-14T00:00:00.000Z"
+last_activity: 2026-12-14
+last_activity_desc: 02-14 signed off; final-lock-margin merged; LOCK_QUARTER and WEEKLY_LOCKS_FROM set; awaiting first live weekly run
 state_head: 21de27f2968d8a507e7362e8b2537b0092a0399b
 progress:
   total_phases: 6
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-11-17)
 
 Phase: 02 (The Record Runs Itself) — EXECUTING
 Plan: 14 of 14 (02-01..02-13 complete)
-Status: 02-14 AWAITING HUMAN SIGN-OFF — evidence in .planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md, steps in docs/GO-LIVE-CHECKLIST.md. LOCKS_ENABLED is unset and must only be set by the owner.
-Last activity: 2026-12-11 — lock-path leakage gap closed; 02-14 offline rehearsal, evidence and checklist
+Status: 02-14 SIGNED OFF (2026-12-14). Phase 2 complete pending the first live weekly run (Tue 15 Dec 2026 06:00 UTC). R7 closed; final-lock-margin merged to main (CI green); LOCK_QUARTER=Q3FY27 and WEEKLY_LOCKS_FROM=2026-12-15 set. LOCKS_ENABLED is still unset and must only be set by the owner. Evidence: .planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md; steps: docs/GO-LIVE-CHECKLIST.md.
+Last activity: 2026-12-14 — 02-14 sign-off, go-live variables set, LOCKS_ENABLED left to the owner
 
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 

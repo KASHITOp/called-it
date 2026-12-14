@@ -60,3 +60,27 @@ Owner-authorized rehearsal dispatches and temporary rehearsal callers on `main`;
 ## Invariants (checked 2026-12-13 19:25 UTC)
 `ledger/` byte-identical (ledger.jsonl SHA-256 f226643c...0893, tree dde5b0f0; seq 0-3, head
 5ce23711...ef7ed2); no repository variables set; LOCKS_ENABLED unset locally; `phase-3` / PR #2 untouched.
+
+## Go-live (status block 9, 2026-12-14; `main`)
+Owner-authorized (everything except setting `LOCKS_ENABLED`).
+- R7 closed: owner confirmed the failure email from the 30 Nov watchdog rehearsal (issue #1)
+  arrived. Recorded in `02-14-EVIDENCE.md` sections 3 and 5.
+- `final-lock-margin` fast-forwarded into `main` (ab76337); CI on main (run 49188399468): all four
+  jobs success. Final crons now A 138h43m / B 96h13m before reveal; watchdog final alert 112h.
+- Checklist step 1 on clean main: verifier PASS (4 records, head seq=3 `5ce23711...ef7ed2`);
+  `rehearsal_caller_absent` with the switch in env `1 passed`; `gh workflow list --all` shows
+  exactly ci-postgres, collect, final-lock-a, final-lock-b, lock, watchdog, all active.
+- Variables set: `LOCK_QUARTER=Q3FY27`, `WEEKLY_LOCKS_FROM=2026-12-15`. `LOCKS_ENABLED` still absent.
+- Dropped `calledit_test_b3782b020320` (empty, no cross-schema dependants, rolled-back dry run
+  clean) with `nowcast db drop-scratch`. Kept `calledit_rehearsal` and branch `rehearsal-ledger`
+  (910c013). `calledit` untouched (6 tables).
+- Firing list: docs/OPERATIONS.md "Every scheduled lock firing". First: weekly Tue 15 Dec 06:00 UTC
+  (11:30 IST); first final lock A DMART Fri 25 Dec 23:47 UTC.
+
+### Needs the owner
+1. Set `LOCKS_ENABLED=true` before Tue 15 Dec 06:00 UTC, or use `WEEKLY_LOCKS_FROM=2026-12-22`.
+2. Watch the first live weekly run, then final-lock-a DMART on 25 Dec.
+
+## Invariants (checked 2026-12-14)
+`ledger/` byte-identical (ledger.jsonl SHA-256 f226643c...0893, tree dde5b0f0; seq 0-3, head
+5ce23711...ef7ed2); `LOCKS_ENABLED` unset; `phase-3` / PR #2 untouched.
