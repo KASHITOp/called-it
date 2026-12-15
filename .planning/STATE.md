@@ -3,10 +3,10 @@ gsd_state_version: "1.0"
 current_phase: 02
 current_phase_name: The Record Runs Itself
 status: executing
-stopped_at: "02-14 signed off 2026-12-14; awaiting first live weekly run (LOCKS_ENABLED set by owner)"
-last_updated: "2026-12-14T00:00:00.000Z"
-last_activity: 2026-12-14
-last_activity_desc: 02-14 signed off; final-lock-margin merged; LOCK_QUARTER and WEEKLY_LOCKS_FROM set; awaiting first live weekly run
+stopped_at: "04-01 public paper live 2026-12-15 (https://kashitop.github.io/called-it/); awaiting first live weekly run"
+last_updated: "2026-12-15T15:30:00.000Z"
+last_activity: 2026-12-15
+last_activity_desc: Phase 4 (The Public Paper) 04-01 shipped to GitHub Pages; LOCKS_ENABLED=true since 14 Dec; awaiting first live weekly run
 state_head: 21de27f2968d8a507e7362e8b2537b0092a0399b
 progress:
   total_phases: 6
@@ -31,6 +31,8 @@ Phase: 02 (The Record Runs Itself) — EXECUTING
 Plan: 14 of 14 (02-01..02-13 complete)
 Status: 02-14 SIGNED OFF (2026-12-14). Phase 2 complete pending the first live weekly run (Tue 15 Dec 2026 06:00 UTC). R7 closed; final-lock-margin merged to main (CI green); LOCK_QUARTER=Q3FY27 and WEEKLY_LOCKS_FROM=2026-12-15 set. LOCKS_ENABLED is still unset and must only be set by the owner. Evidence: .planning/phases/02-the-record-runs-itself/02-14-EVIDENCE.md; steps: docs/GO-LIVE-CHECKLIST.md.
 Last activity: 2026-12-14 — 02-14 sign-off, go-live variables set, LOCKS_ENABLED left to the owner
+
+Phase: 04 (The Public Paper) — 04-01 SHIPPED 2026-12-15 (commit efd4996). Static broadsheet on GitHub Pages at https://kashitop.github.io/called-it/, built by .github/workflows/site.yml (concurrency group `pages`, read-only, rebuilds after lock/final-lock/watchdog runs and daily). Phase numbering PROVISIONAL: the old Phase 4 (main model) is now "Phase 4M (deferred)" in ROADMAP.md; owner to confirm. LOCKS_ENABLED=true (set 2026-12-14T19:34:28Z); the 15 Dec scheduled weekly lock had not fired as of 15:30 UTC (scheduler delays of 11-19h seen before).
 
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 

@@ -84,3 +84,53 @@ Owner-authorized (everything except setting `LOCKS_ENABLED`).
 ## Invariants (checked 2026-12-14)
 `ledger/` byte-identical (ledger.jsonl SHA-256 f226643c...0893, tree dde5b0f0; seq 0-3, head
 5ce23711...ef7ed2); `LOCKS_ENABLED` unset; `phase-3` / PR #2 untouched.
+
+## Stage 0 (status block 10, 2026-12-15 14:36 UTC; `main` f018425)
+- No scheduled `lock.yml` run for Tue 15 Dec yet (newest scheduled: 48117639822, 8 Dec, skipped
+  because the switch was off). Scheduler delays seen so far: 11h21m to 18h38m after 06:00 UTC.
+- `LOCKS_ENABLED=true` (updated 2026-12-14T19:34:28Z), `LOCK_QUARTER=Q3FY27`,
+  `WEEKLY_LOCKS_FROM=2026-12-15`.
+- Verifier PASS: 4 records, head seq 3 `5ce23711...ef7ed2`. `ledger/proofs/3.ots` and `0.ots` exist.
+- No open watchdog issue. Nothing failed, nothing to fix.
+
+## Phase 4: The Public Paper (status block 11, 2026-12-15 15:30 UTC; `main` efd4996 + follow-up)
+Live: **https://kashitop.github.io/called-it/** (GitHub Pages, source "GitHub Actions", enabled
+via `gh api -X POST repos/KASHITOp/called-it/pages -f build_type=workflow`).
+- What it is: a static salmon broadsheet baked by `python3 site/build.py --out _site` (stdlib only)
+  from ledger/, PREREGISTRATION.md, config/universe.toml, data/seed and data/actuals. Nine pages:
+  front page, ledger, verify it yourself, the rules, three company desks, corrections, grading.
+  No tracking, no external runtime requests, two small JS modules (verifier, countdown).
+- Live checks: front page shows "Ledger head: seq 3"; the in-browser verifier on the live site
+  prints the same transcript as `scripts/verify_ledger.py` (PASS, 4 records) and FAIL after the
+  "tamper with one digit" button.
+- Workflow: `.github/workflows/site.yml`, group `pages` (cancel-in-progress false), contents read,
+  pages/id-token write only in the deploy job, never writes the repo. Triggers: push to the data
+  and site paths, `workflow_run` after lock / final-lock-a / final-lock-b / watchdog (bot pushes
+  with GITHUB_TOKEN do not fire `push`), daily 07:37 UTC, manual. First run 49575204913: build +
+  deploy green.
+- Tests: tests/site 61 passed (determinism, provenance on every number, no clock, never writes the
+  repo, JS-vs-Python verifier parity on the real ledger and 15 tampers, grading fixtures, contrast,
+  landmarks, size budget). Node: `npm test --prefix web` 81 pass. Gate tests updated explicitly
+  (site.yml named in the inventory, `pages` added to the concurrency-group inventory, a disabled
+  site workflow is reported by the watchdog check like any other). `rehearsal_caller_absent` with
+  LOCKS_ENABLED=true: 1 passed.
+- CI on efd4996: ruff failed on EXE001 (shebang without the executable bit, Linux only); fixed by
+  marking `site/build.py` executable in git in the follow-up commit.
+- Screenshots (live site, headless Chrome, 1440 wide and 390 wide):
+  `.planning/phases/04-the-public-paper/screens/{index,ledger,verify}-{desktop,mobile}.png`.
+- Decisions: `.planning/RUN-LOG-2026-12-15.md` (D1-D8). Assumptions marked PROVISIONAL:
+  `.planning/phases/04-the-public-paper/04-CONTEXT.md` (P1-P9). Design: `DESIGN.md`.
+- Untouched: ledger/ (ledger.jsonl SHA-256 f226643c...0893), PREREGISTRATION.md,
+  config/universe.toml, every lock/collect/watchdog workflow, the `ledger`/`ledger-proofs` groups,
+  branch phase-3 / PR #2.
+
+### Needs the owner
+1. B-06 (.planning/BLOCKERS.md): `watchdog.yml`'s workflow-health jq filter does not list
+   `site.yml`, so a disabled site workflow is not yet alerted on. I did not edit a watchdog
+   workflow (forbidden in this run). One-line fix described in B-06.
+2. Confirm the PROVISIONAL phase renumbering: "The Public Paper" took Phase 4; the main-model
+   phase is now "Phase 4M (deferred)" in ROADMAP.md. Also review P1-P9 in 04-CONTEXT.md.
+3. Watch the first live weekly lock (15 Dec, not fired as of 15:30 UTC). The site rebuilds itself
+   after it via `workflow_run`; check the front page shows the new head seq.
+4. When results arrive, add verified rows to `data/actuals/actuals.csv` (see its README); the
+   grading page and scoreboard fill in on the next build. Nothing is graded until then.
