@@ -90,6 +90,7 @@ def test_tests_run_before_the_build_and_node_is_required() -> None:
     build = _job("build")
     assert build.index("uv run pytest -q tests/site") < build.index("site/build.py --out _site")
     assert 'CALLEDIT_REQUIRE_NODE: "1"' in build
+    assert 'CALLEDIT_REQUIRE_BROWSER: "1"' in build
     assert "continue-on-error" not in CODE
 
 

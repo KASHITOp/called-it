@@ -29,7 +29,8 @@ into `data/seed/gst/` and run the GST parser test against it (branch `phase-3`).
 
 # Blockers (unattended run of 2026-12-15, Phase 4 public paper)
 
-## B-06. The watchdog does not watch site.yml (owner decision)
+## B-06. The watchdog does not watch site.yml (RESOLVED 2026-12-15, owner-approved edit)
+Resolved: `watchdog.yml`'s state filter now includes `site.yml` and the wiring test names it. Original note:
 `watchdog.yml` builds its workflow-state map with a jq filter naming five files (collect, lock,
 final-lock-a, final-lock-b, watchdog). The run was told never to touch that file, so a disabled
 `site.yml` raises no `workflow_not_active` alert. The Python rule already handles any name

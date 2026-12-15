@@ -470,8 +470,8 @@ def seal(inp: Inputs, rec: Record) -> str:
             f'<a href="ledger/proofs/{proof.name}">Proof file</a></p>'
         )
     if cov.state == "pending":
-        return '<p class="seal seal--pending"><span class="seal__mark" aria-hidden="true"></span>Proof submitted; waiting for a Bitcoin block.</p>'
-    return '<p class="seal seal--pending"><span class="seal__mark" aria-hidden="true"></span>Not stamped yet: pinned by git history until the next proof.</p>'
+        return '<p class="seal seal--pending"><span class="seal__mark" aria-hidden="true"></span>Proof pending: submitted, waiting for a Bitcoin block.</p>'
+    return '<p class="seal seal--pending"><span class="seal__mark" aria-hidden="true"></span>Proof pending: not stamped yet, pinned by git history until the next proof.</p>'
 
 
 def time_pair(value: str, src: Src) -> str:

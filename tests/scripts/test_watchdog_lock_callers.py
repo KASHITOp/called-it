@@ -159,7 +159,14 @@ def _depth_zero_lines(script: str) -> list[str]:
 
 def test_lock_caller_workflow_states_cover_both_callers_and_cannot_swallow_a_failure() -> None:
     step = _step(CHECK, "Workflow states")
-    for name in ("collect.yml", "lock.yml", "final-lock-a.yml", "final-lock-b.yml", "watchdog.yml"):
+    for name in (
+        "collect.yml",
+        "lock.yml",
+        "final-lock-a.yml",
+        "final-lock-b.yml",
+        "watchdog.yml",
+        "site.yml",  # B-06: a disabled public paper is reported like any other workflow
+    ):
         assert f'"{name}"' in step, name
     assert "continue-on-error" not in step
     run = _run_block(step)

@@ -57,10 +57,11 @@ jobs:
       - run: uv sync --locked
       # Determinism, provenance, no-invention, size and a11y checks, and the JS verifier's parity
       # with scripts/verify_ledger.py on the real ledger and on tampered copies. A missing node is
-      # an error here, never a skip.
+      # an error here, never a skip. The same goes for Chrome, which the 360/390px overflow test needs.
       - name: Site tests
         env:
           CALLEDIT_REQUIRE_NODE: "1"
+          CALLEDIT_REQUIRE_BROWSER: "1"
         run: uv run pytest -q tests/site
       - name: Verifier unit tests (node)
         run: node --test site/tests/verify.test.mjs

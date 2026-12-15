@@ -831,8 +831,8 @@ def test_a_workflow_that_is_not_active_names_the_file_and_the_state() -> None:
 
 
 def test_a_disabled_site_workflow_is_reported_like_any_other_workflow() -> None:
-    # The rule covers site.yml whenever its state is supplied. watchdog.yml's state filter does not
-    # feed it today (that file is frozen; .planning/BLOCKERS.md B-06), so this pins the logic only.
+    # The rule covers site.yml whenever its state is supplied; watchdog.yml's state filter feeds it
+    # (B-06, closed; tests/scripts/test_watchdog_lock_callers.py pins the wiring).
     states = {**active_states(), "site.yml": "disabled_manually"}
     ev = evaluate(make_input(workflow_states=states))
     (alert,) = of(ev, "workflow_not_active")
