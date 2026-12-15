@@ -170,9 +170,9 @@ def healthy_callers() -> dict[str, str | None]:
 
 
 def healthy_listing() -> dict[str, str | None]:
-    """The two production callers plus four workflows that never call lock.yml."""
+    """The two production callers plus five workflows that never call lock.yml (site.yml: Phase 4)."""
     files: dict[str, str | None] = dict(healthy_callers())
-    for name in ("lock.yml", "watchdog.yml", "collect.yml", "ci-postgres.yml"):
+    for name in ("lock.yml", "watchdog.yml", "collect.yml", "ci-postgres.yml", "site.yml"):
         files[name] = PLAIN_WORKFLOW
     return files
 
@@ -828,6 +828,16 @@ def test_a_workflow_that_is_not_active_names_the_file_and_the_state() -> None:
     (alert,) = of(ev, "workflow_not_active")
     assert alert.subject == "collect.yml"
     assert "disabled_inactivity" in alert.message
+
+
+def test_a_disabled_site_workflow_is_reported_like_any_other_workflow() -> None:
+    # The rule covers site.yml whenever its state is supplied. watchdog.yml's state filter does not
+    # feed it today (that file is frozen; .planning/BLOCKERS.md B-06), so this pins the logic only.
+    states = {**active_states(), "site.yml": "disabled_manually"}
+    ev = evaluate(make_input(workflow_states=states))
+    (alert,) = of(ev, "workflow_not_active")
+    assert alert.subject == "site.yml"
+    assert not of(ev, "lock_caller_disabled")
 
 
 def test_a_disabled_production_caller_yields_exactly_one_finding() -> None:

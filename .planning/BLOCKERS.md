@@ -26,3 +26,15 @@ filings (verified = Y by the owner) is needed before the Phase 3 backtest says a
 No `.xlsx` was downloaded in the unattended run (RUN-LOG D7). Before any GST number is trusted,
 download `statewise_GST_collection_2026-27.xlsx` from https://www.gst.gov.in/download/gststatistics
 into `data/seed/gst/` and run the GST parser test against it (branch `phase-3`).
+
+# Blockers (unattended run of 2026-12-15, Phase 4 public paper)
+
+## B-06. The watchdog does not watch site.yml (owner decision)
+`watchdog.yml` builds its workflow-state map with a jq filter naming five files (collect, lock,
+final-lock-a, final-lock-b, watchdog). The run was told never to touch that file, so a disabled
+`site.yml` raises no `workflow_not_active` alert. The Python rule already handles any name
+(`tests/nowcaster/test_watchdog.py` pins it for site.yml). To add it: append
+`or .key == "site.yml"` to that filter and `"site.yml"` to the names asserted in
+`tests/scripts/test_watchdog_lock_callers.py::test_lock_caller_workflow_states_cover_both_callers_and_cannot_swallow_a_failure`.
+A stale paper is not a ledger-integrity risk (the ledger and proofs stay the record), so this
+was logged rather than forced.

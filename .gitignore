@@ -14,3 +14,4 @@ __pycache__/
 *.ots.bak
 web/node_modules/
 /rehearsal/
+_site/
