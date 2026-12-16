@@ -22,8 +22,11 @@ from nowcaster.official import LedgerRecord, OfficialCall, OfficialError, derive
 from typer.testing import CliRunner
 
 from tests.conftest import REPO_ROOT
+from tests.ledger_fixtures import live_ledger_dir
 
-LEDGER_DIR = REPO_ROOT / "ledger"
+# The live ledger (or the future-lock regression test's copy): the tests that read it carry the
+# live_ledger marker and assert only invariants (the official call is the highest valid lock).
+LEDGER_DIR = live_ledger_dir()
 UNIVERSE = REPO_ROOT / "config" / "universe.toml"
 TICKERS = ("DMART", "ETERNAL", "TITAN")
 
@@ -55,6 +58,7 @@ def _expected_seq(ticker: str, quarter: str) -> int:
     return best
 
 
+@pytest.mark.live_ledger
 def test_tracer_prints_one_official_line_per_company(runner: CliRunner) -> None:
     result = runner.invoke(
         app, ["official", "--quarter", "Q3FY27", "--ledger-dir", str(LEDGER_DIR)]
@@ -76,6 +80,7 @@ def test_tracer_prints_one_official_line_per_company(runner: CliRunner) -> None:
         assert f"rules_seq={record['rules_seq']}" in lines[ticker]
 
 
+@pytest.mark.live_ledger
 def test_quarter_without_a_lock_has_no_official_call(runner: CliRunner) -> None:
     result = runner.invoke(
         app, ["official", "--quarter", "Q2FY27", "--ledger-dir", str(LEDGER_DIR)]
@@ -98,6 +103,7 @@ def test_missing_ledger_dir_exits_1(runner: CliRunner, tmp_path: Path) -> None:
     assert result.exit_code == 1
 
 
+@pytest.mark.live_ledger
 def test_real_ledger_passes_the_chain_check() -> None:
     records = load_ledger(LEDGER_DIR / "ledger.jsonl")
     assert records[0].payload["record_kind"] == "rules"

@@ -1,5 +1,6 @@
 """Weekly-lock readiness: the first live weekly lock appends seq 4-6 (lock_kind weekly, DMART,
-ETERNAL, TITAN). Build the paper from a copy of the ledger with exactly that shape and assert the
+ETERNAL, TITAN). Build the paper from the FROZEN seq 0-3 fixture with exactly that shape appended
+(never the live ledger, whose head moves) and assert the
 front page moves on to them: they are the latest calls, the edition date is the latest locked_at,
 the kind reads "weekly lock", and the proof badge says pending until a Bitcoin proof exists."""
 
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.ledger_fixtures import FROZEN_SEQ3
 from tests.site.support import REPO_ROOT, check_provenance, copy_root, load_build
 
 WEEKLY_AT = "2026-12-22T06:07:41Z"  # Tue 22 Dec 2026, 11:37 IST
@@ -77,14 +79,14 @@ def _fixture(root: Path) -> Path:
 
 
 def _build(tmp_path: Path) -> tuple[Path, dict[str, str]]:
-    root = _fixture(copy_root(tmp_path / "root"))
+    root = _fixture(copy_root(tmp_path / "root", ledger=FROZEN_SEQ3))
     out = tmp_path / "out"
     load_build().build(root, out)
     return root, {p.name: p.read_text(encoding="utf-8") for p in out.glob("*.html")}
 
 
 def test_the_fixture_is_a_valid_ledger_by_the_repository_verifier(tmp_path: Path) -> None:
-    root = _fixture(copy_root(tmp_path / "root"))
+    root = _fixture(copy_root(tmp_path / "root", ledger=FROZEN_SEQ3))
     proc = subprocess.run(
         [
             sys.executable,

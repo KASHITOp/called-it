@@ -2,6 +2,7 @@
 
 With no rows the paper says AWAITING RESULTS and prints no actual. With fixture rows (in a temp
 copy of the inputs, never in the repository) the template applies PREREGISTRATION section 9.
+The ledger is the FROZEN seq 0-3 fixture (one dispatch call per company), never the live head.
 """
 
 from __future__ import annotations
@@ -13,13 +14,14 @@ import re
 from decimal import Decimal
 from pathlib import Path
 
+from tests.ledger_fixtures import FROZEN_SEQ3
 from tests.site.support import REPO_ROOT, copy_root, load_build
 
 HEADER = "ticker,fiscal_quarter,actual_inr_cr,reveal_at,first_reported_at,source_url,page_ref,verified,notes\n"
 
 
 def _predictions() -> dict[str, dict]:
-    raw = (REPO_ROOT / "ledger" / "ledger.jsonl").read_bytes()
+    raw = (FROZEN_SEQ3 / "ledger.jsonl").read_bytes()
     out = {}
     for line in raw.split(b"\n")[:-1]:
         rec = json.loads(line)
@@ -29,7 +31,7 @@ def _predictions() -> dict[str, dict]:
 
 
 def _build(tmp_path: Path, actuals: str) -> dict[str, str]:
-    root = copy_root(tmp_path / "root")
+    root = copy_root(tmp_path / "root", ledger=FROZEN_SEQ3)
     (root / "data" / "actuals" / "actuals.csv").write_text(actuals, encoding="utf-8", newline="\n")
     out = tmp_path / "out"
     load_build().build(root, out)
@@ -99,7 +101,7 @@ def test_exactly_three_percent_is_called_and_a_hair_more_is_missed(tmp_path: Pat
     build = load_build()
     dm = _predictions()["DMART"]
     for actual, verdict in (("20000.00", "CALLED IT"), ("19999.99", "MISSED")):
-        inp = build.load(copy_root(tmp_path / f"root-{actual}"))
+        inp = build.load(copy_root(tmp_path / f"root-{actual}", ledger=FROZEN_SEQ3))
         record = next(r for r in inp.records if r.data.get("ticker") == "DMART")
         record.data["point_inr_cr"] = "20600.00"
         inp.actuals_rows = [

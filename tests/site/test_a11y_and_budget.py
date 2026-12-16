@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.site.support import REPO_ROOT, SITE_DIR
+from tests.ledger_fixtures import FROZEN_SEQ6
+from tests.site.support import SITE_DIR
 
 CSS = (SITE_DIR / "static" / "paper.css").read_text(encoding="utf-8")
 
@@ -103,7 +104,7 @@ def test_ots_reader_agrees_with_the_opentimestamps_library() -> None:
     sys.path.insert(0, str(SITE_DIR))
     from ots_read import read_attestations
 
-    for proof in sorted((REPO_ROOT / "ledger" / "proofs").glob("*.ots")):
+    for proof in sorted((FROZEN_SEQ6 / "proofs").glob("*.ots")):
         blob = proof.read_bytes()
         detached = lib.DetachedTimestampFile.deserialize(BytesDeserializationContext(blob))
         expected = sorted(
@@ -124,8 +125,8 @@ def test_ots_reader_digest_is_the_hash_of_its_ledger_line() -> None:
     sys.path.insert(0, str(SITE_DIR))
     from ots_read import read_attestations
 
-    lines = (REPO_ROOT / "ledger" / "ledger.jsonl").read_bytes().split(b"\n")[:-1]
-    for proof in sorted((REPO_ROOT / "ledger" / "proofs").glob("*.ots")):
+    lines = (FROZEN_SEQ6 / "ledger.jsonl").read_bytes().split(b"\n")[:-1]
+    for proof in sorted((FROZEN_SEQ6 / "proofs").glob("*.ots")):
         seq = int(proof.stem)
         assert (
             read_attestations(proof.read_bytes()).digest == hashlib.sha256(lines[seq]).hexdigest()

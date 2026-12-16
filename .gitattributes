@@ -6,3 +6,4 @@ data/seed/*.csv -text
 tests/fixtures/hash_vectors.json -text
 site/** text eol=lf
 data/actuals/*.csv -text
+tests/fixtures/ledger_seq*/** -text

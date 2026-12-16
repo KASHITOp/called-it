@@ -1,8 +1,9 @@
-"""02-14 rehearsal, offline: the scheduled weekly lock on top of the REAL live chain, into scratch.
+"""02-14 rehearsal, offline: the scheduled weekly lock on top of the real chain, into scratch.
 
-The committed live ledger (``ledger/ledger.jsonl`` and ``ledger/snapshots``) is replayed, byte for
-byte, into a scratch store migrated to head. The real seed CSV, the real ``PREREGISTRATION.md``
-and the real ``config/universe.toml`` are used read-only. Then exactly what ``lock.yml`` runs on
+The chain as it stood before that lock (the FROZEN seq 0-3 fixture, tests/ledger_fixtures.py,
+never the live head, which has since moved on) is replayed, byte for byte, into a scratch store
+migrated to head. The real seed CSV, the real ``PREREGISTRATION.md`` and the real
+``config/universe.toml`` are used read-only. Then exactly what ``lock.yml`` runs on
 the Tuesday 06:00 UTC schedule event is run against that scratch store:
 
     nowcast predict --quarter Q3FY27 --kind weekly --skip-expired
@@ -11,8 +12,8 @@ and the result is exported to a scratch ledger directory, checked with the stand
 ``scripts/verify_ledger.py`` (including the rules-file drift gate), and the OpenTimestamps stamp
 input is formed exactly as the workflow forms it (nothing is submitted to any calendar).
 
-Nothing here writes the repository's ``ledger/``: the test asserts its bytes are unchanged.
-The live ledger is only READ. The four guard refusals are exercised on the same replayed chain.
+Nothing here writes the repository's ``ledger/``: the test asserts its bytes are unchanged (it is
+only hashed, never read for records). The four guard refusals run on the same replayed chain.
 """
 
 from __future__ import annotations
@@ -35,8 +36,10 @@ from typer.testing import CliRunner
 from tests.conftest import REPO_ROOT
 from tests.leakage.store_helpers import add_events
 from tests.ledger.lock_helpers import LockEnv
+from tests.ledger_fixtures import FROZEN_SEQ3
 
-LIVE_LEDGER = REPO_ROOT / "ledger"
+LIVE_LEDGER = REPO_ROOT / "ledger"  # only hashed, to prove this test never writes it
+CHAIN = FROZEN_SEQ3  # the chain the 15 Dec weekly lock was made on
 SEED_CSV = REPO_ROOT / "data" / "seed" / "quarterly_revenue.csv"
 PREREG = REPO_ROOT / "PREREGISTRATION.md"
 UNIVERSE = REPO_ROOT / "config" / "universe.toml"
@@ -52,7 +55,7 @@ def _parse_ts(text: str) -> datetime:
 
 
 def _live_lines() -> list[str]:
-    return (LIVE_LEDGER / "ledger.jsonl").read_bytes().decode("ascii").splitlines()
+    return (CHAIN / "ledger.jsonl").read_bytes().decode("ascii").splitlines()
 
 
 def _tree_digest(folder: Path) -> str:
@@ -79,7 +82,7 @@ def _replay_live_chain(engine: sa.Engine) -> None:
             if kind == "rules":
                 values["created_at"] = _parse_ts(payload["recorded_at"])
             elif kind == "prediction":
-                snapshot = LIVE_LEDGER / "snapshots" / f"{payload['seq']}.json"
+                snapshot = CHAIN / "snapshots" / f"{payload['seq']}.json"
                 values.update(
                     created_at=_parse_ts(payload["locked_at"]),
                     ticker=payload["ticker"],

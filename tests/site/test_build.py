@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.ledger_fixtures import FROZEN_SEQ6
 from tests.site.support import REPO_ROOT, check_provenance, copy_root, load_build
 
 EXPECTED_PAGES = {
@@ -33,7 +34,7 @@ def _tree(root: Path) -> dict[str, bytes]:
 
 
 def _ledger() -> list[dict]:
-    raw = (REPO_ROOT / "ledger" / "ledger.jsonl").read_bytes()
+    raw = (FROZEN_SEQ6 / "ledger.jsonl").read_bytes()
     return [json.loads(line) for line in raw.split(b"\n")[:-1]]
 
 
@@ -43,8 +44,9 @@ def test_the_seven_sections_are_built(pages: dict[str, str]) -> None:
 
 def test_two_builds_of_the_same_inputs_are_byte_identical(tmp_path: Path) -> None:
     build = load_build()
-    build.build(REPO_ROOT, tmp_path / "a")
-    build.build(REPO_ROOT, tmp_path / "b")
+    root = copy_root(tmp_path / "root")
+    build.build(root, tmp_path / "a")
+    build.build(root, tmp_path / "b")
     a, b = _tree(tmp_path / "a"), _tree(tmp_path / "b")
     assert list(a) == list(b)
     for name in a:
@@ -65,9 +67,10 @@ def test_the_build_reads_no_clock() -> None:
         assert forbidden not in code, forbidden
 
 
-def test_the_build_never_writes_the_repository(tmp_path: Path) -> None:
+def test_the_build_never_writes_its_inputs(tmp_path: Path) -> None:
+    root = copy_root(tmp_path / "root")
     before = {
-        rel: hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest()
+        rel: hashlib.sha256((root / rel).read_bytes()).hexdigest()
         for rel in (
             "ledger/ledger.jsonl",
             "PREREGISTRATION.md",
@@ -75,8 +78,8 @@ def test_the_build_never_writes_the_repository(tmp_path: Path) -> None:
             "data/actuals/actuals.csv",
         )
     }
-    load_build().build(REPO_ROOT, tmp_path / "out")
-    after = {rel: hashlib.sha256((REPO_ROOT / rel).read_bytes()).hexdigest() for rel in before}
+    load_build().build(root, tmp_path / "out")
+    after = {rel: hashlib.sha256((root / rel).read_bytes()).hexdigest() for rel in before}
     assert before == after
 
 
@@ -127,7 +130,7 @@ def test_the_ledger_page_lists_every_record_newest_first(pages: dict[str, str]) 
     assert "A gap is not a lock." in pages["ledger.html"]
 
 
-def test_published_data_files_are_byte_copies(built_site: Path) -> None:
+def test_published_data_files_are_byte_copies(built_site: Path, built_root: Path) -> None:
     pairs = {
         "ledger/ledger.jsonl": "ledger/ledger.jsonl",
         "rules/PREREGISTRATION.md": "PREREGISTRATION.md",
@@ -136,14 +139,18 @@ def test_published_data_files_are_byte_copies(built_site: Path) -> None:
         "data/actuals.csv": "data/actuals/actuals.csv",
     }
     for published, source in pairs.items():
-        assert (built_site / published).read_bytes() == (REPO_ROOT / source).read_bytes(), published
+        assert (built_site / published).read_bytes() == (built_root / source).read_bytes(), (
+            published
+        )
     for sub in ("snapshots", "proofs"):
-        for p in (REPO_ROOT / "ledger" / sub).iterdir():
+        for p in (built_root / "ledger" / sub).iterdir():
             assert (built_site / "ledger" / sub / p.name).read_bytes() == p.read_bytes()
     manifest = json.loads((built_site / "verify-manifest.json").read_text())
-    assert manifest["proofs"] == sorted(p.name for p in (REPO_ROOT / "ledger" / "proofs").iterdir())
+    assert manifest["proofs"] == sorted(
+        p.name for p in (built_root / "ledger" / "proofs").iterdir()
+    )
     assert manifest["snapshots"] == sorted(
-        p.name for p in (REPO_ROOT / "ledger" / "snapshots").iterdir()
+        p.name for p in (built_root / "ledger" / "snapshots").iterdir()
     )
 
 
@@ -177,7 +184,7 @@ def test_proof_badges_use_heights_read_from_the_proof_files(pages: dict[str, str
     from ots_read import read_attestations
 
     heights = []
-    for p in sorted((REPO_ROOT / "ledger" / "proofs").glob("*.ots")):
+    for p in sorted((FROZEN_SEQ6 / "proofs").glob("*.ots")):
         heights.extend(read_attestations(p.read_bytes()).bitcoin_heights)
     shown = {
         int(h.replace(",", ""))

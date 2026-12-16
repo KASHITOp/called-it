@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.ledger_fixtures import FROZEN_SEQ6
 from tests.site.support import REPO_ROOT
 
 RUNNER = REPO_ROOT / "site" / "tests" / "run_verify.mjs"
@@ -43,8 +44,8 @@ def _python_verifier():
     return module
 
 
-def _copy(dest: Path) -> Path:
-    shutil.copytree(REPO_ROOT / "ledger", dest / "ledger")
+def _copy(dest: Path, ledger: Path = FROZEN_SEQ6) -> Path:
+    shutil.copytree(ledger, dest / "ledger")
     shutil.copyfile(REPO_ROOT / "PREREGISTRATION.md", dest / "PREREGISTRATION.md")
     (dest / "config").mkdir()
     shutil.copyfile(REPO_ROOT / "config" / "universe.toml", dest / "config" / "universe.toml")
@@ -184,7 +185,7 @@ def _run_both(root: Path) -> tuple[list[str], list[str], int]:
     return js.stdout.splitlines(), report.lines(), js.returncode
 
 
-def test_the_real_ledger_passes_in_both_verifiers(tmp_path: Path) -> None:
+def test_the_frozen_seq6_ledger_passes_in_both_verifiers(tmp_path: Path) -> None:
     js, py, code = _run_both(_copy(tmp_path))
     assert py[-1].startswith("result: PASS")
     assert js == py

@@ -5,7 +5,9 @@ innocent edit to either one would silently stop every scheduled lock. This test 
 on the pull request, instead of at 03:00 on a lock day.
 
 It reads ``ledger/ledger.jsonl`` as plain JSON lines and imports nothing from ``nowcaster``,
-so it cannot share a bug with the code that writes the ledger.
+so it cannot share a bug with the code that writes the ledger. It reads the LIVE ledger through
+``live_ledger_dir()`` and asserts only an invariant (the files match the latest rules record), so a
+new lock cannot break it.
 """
 
 from __future__ import annotations
@@ -15,9 +17,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from tests.conftest import REPO_ROOT
+import pytest
 
-LEDGER = REPO_ROOT / "ledger" / "ledger.jsonl"
+from tests.conftest import REPO_ROOT
+from tests.ledger_fixtures import live_ledger_dir
+
+pytestmark = pytest.mark.live_ledger
 HASHED = {
     "document_sha256": "PREREGISTRATION.md",
     "universe_sha256": "config/universe.toml",
@@ -32,7 +37,8 @@ EXPLANATION = (
 
 
 def latest_rules_record() -> dict[str, str]:
-    records = [json.loads(line) for line in LEDGER.read_bytes().decode("ascii").splitlines()]
+    ledger = live_ledger_dir() / "ledger.jsonl"
+    records = [json.loads(line) for line in ledger.read_bytes().decode("ascii").splitlines()]
     rules = [r for r in records if r.get("record_kind") == "rules"]
     assert rules, "the live ledger has no rules record"
     return rules[-1]

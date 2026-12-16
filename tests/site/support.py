@@ -11,6 +11,8 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
+from tests.ledger_fixtures import FROZEN_SEQ6
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SITE_DIR = REPO_ROOT / "site"
 LITERAL_TAGS = {"code", "pre", "kbd"}
@@ -28,9 +30,9 @@ SOURCE_PREFIXES = (
     "Repository variable ",
     "computed at build time from ledger seq ",
 )
-# Copied into the temp root of a test build (everything build.py reads).
+# Copied into the temp root of a test build (everything build.py reads besides the ledger, which
+# copy_root takes from an explicit source: a frozen fixture by default, never the live head).
 INPUTS = (
-    "ledger",
     "PREREGISTRATION.md",
     "config/universe.toml",
     "data/seed/quarterly_revenue.csv",
@@ -48,8 +50,13 @@ def load_build():
     return module
 
 
-def copy_root(dest: Path) -> Path:
-    """A private copy of every build input, so a test can change one without touching the repo."""
+def copy_root(dest: Path, ledger: Path = FROZEN_SEQ6) -> Path:
+    """A private copy of every build input, so a test can change one without touching the repo.
+
+    ``ledger`` is the ledger directory to build from: a frozen fixture (tests/ledger_fixtures.py)
+    for any test that asserts specific records, or ``live_ledger_dir()`` for a live invariant.
+    """
+    shutil.copytree(ledger, dest / "ledger")
     for rel in INPUTS:
         src = REPO_ROOT / rel
         target = dest / rel

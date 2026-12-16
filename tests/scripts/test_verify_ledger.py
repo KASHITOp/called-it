@@ -1,4 +1,8 @@
-"""The standalone ledger verifier (LEDG-11): the real ledger passes, any tampering fails.
+"""The standalone ledger verifier (LEDG-11): a real ledger passes, any tampering fails.
+
+The real ledger used here is the FROZEN seq 0-6 copy in tests/fixtures (tests/ledger_fixtures.py),
+never the live ledger/, whose head moves with every lock. The live chain is checked, with
+forever-true assertions only, in tests/ledger/test_live_ledger_invariants.py.
 
 The script under test imports nothing but the standard library. These tests may import
 ``nowcaster`` to BUILD chains, so the verifier is checked against an independent builder.
@@ -17,9 +21,10 @@ import pytest
 from nowcaster.ledger.canonical import canonicalize, sha256_hex
 
 from tests.conftest import REPO_ROOT
+from tests.ledger_fixtures import FROZEN_SEQ6
 
 SCRIPT = REPO_ROOT / "scripts" / "verify_ledger.py"
-REAL_LEDGER = REPO_ROOT / "ledger" / "ledger.jsonl"
+FROZEN_LEDGER = FROZEN_SEQ6 / "ledger.jsonl"
 
 spec = importlib.util.spec_from_file_location("verify_ledger", SCRIPT)
 assert spec is not None and spec.loader is not None
@@ -42,8 +47,8 @@ def run_script(*args: str | Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def real_lines() -> list[bytes]:
-    return REAL_LEDGER.read_bytes().split(b"\n")[:-1]
+def frozen_lines() -> list[bytes]:
+    return FROZEN_LEDGER.read_bytes().split(b"\n")[:-1]
 
 
 def line_hash(line: bytes) -> str:
@@ -84,13 +89,13 @@ def write(tmp_path: Path, data: bytes, name: str = "ledger.jsonl") -> Path:
     return path
 
 
-# --- tracer: the real ledger passes, one flipped byte fails -------------------------------
+# --- tracer: the frozen real ledger passes, one flipped byte fails -------------------------------
 
 
-def test_real_ledger_passes_as_a_subprocess() -> None:
-    done = run_script(REAL_LEDGER)
+def test_frozen_ledger_passes_as_a_subprocess() -> None:
+    done = run_script(FROZEN_LEDGER)
     assert done.returncode == 0, done.stdout + done.stderr
-    lines = real_lines()
+    lines = frozen_lines()
     head_hash = line_hash(lines[-1])
     result = [ln for ln in done.stdout.splitlines() if ln.startswith("result: PASS")]
     assert len(result) == 1, done.stdout
@@ -99,7 +104,7 @@ def test_real_ledger_passes_as_a_subprocess() -> None:
 
 
 def test_one_flipped_byte_fails_and_names_a_seq(tmp_path: Path) -> None:
-    data = bytearray(REAL_LEDGER.read_bytes())
+    data = bytearray(FROZEN_LEDGER.read_bytes())
     first_line_end = data.index(b"\n")
     index = data.index(b"DMART", first_line_end)  # inside seq 1's line
     data[index + 4] ^= 0x01  # DMART -> DMARU: still canonical, so the chain must catch it
@@ -136,7 +141,7 @@ def _join(lines: list[bytes]) -> bytes:
 
 
 def _mutations() -> dict[str, bytes]:
-    lines = real_lines()
+    lines = frozen_lines()
     whole = _join(lines)
     return {
         "no-trailing-newline": whole[:-1],
@@ -182,14 +187,14 @@ def test_a_directory_and_missing_arguments_are_exit_two(tmp_path: Path) -> None:
 
 
 def test_verify_returns_a_list_of_failures() -> None:
-    assert verifier.verify(REAL_LEDGER) == []
+    assert verifier.verify(FROZEN_LEDGER) == []
     problems = verifier.verify_bytes(_mutations()["wrong-prev-hash"])
     assert isinstance(problems, list) and problems and all(isinstance(p, str) for p in problems)
 
 
 def test_an_oversized_ledger_is_a_failure_not_a_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verifier, "MAX_LEDGER_BYTES", 100)
-    problems = verifier.verify_bytes(REAL_LEDGER.read_bytes())
+    problems = verifier.verify_bytes(FROZEN_LEDGER.read_bytes())
     assert problems and "cap" in problems[0]
 
 
@@ -203,19 +208,19 @@ def test_failure_messages_never_echo_record_contents() -> None:
 # Task 2: snapshots, proofs, rules binding, drift, vectors, stdlib-only, every byte
 # =============================================================================================
 
-REAL_SNAPSHOT_DIR = REPO_ROOT / "ledger" / "snapshots"
-REAL_PROOF_DIR = REPO_ROOT / "ledger" / "proofs"
+FROZEN_SNAPSHOT_DIR = FROZEN_SEQ6 / "snapshots"
+FROZEN_PROOF_DIR = FROZEN_SEQ6 / "proofs"
 PREREG = REPO_ROOT / "PREREGISTRATION.md"
 UNIVERSE = REPO_ROOT / "config" / "universe.toml"
 VECTORS = json.loads((REPO_ROOT / "tests" / "fixtures" / "hash_vectors.json").read_text("utf-8"))
 
 
-def real_snapshots() -> dict[str, bytes]:
-    return {p.name: p.read_bytes() for p in sorted(REAL_SNAPSHOT_DIR.iterdir())}
+def frozen_snapshots() -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(FROZEN_SNAPSHOT_DIR.iterdir())}
 
 
-def real_proofs() -> dict[str, bytes]:
-    return {p.name: p.read_bytes() for p in sorted(REAL_PROOF_DIR.iterdir())}
+def frozen_proofs() -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in sorted(FROZEN_PROOF_DIR.iterdir())}
 
 
 def synthetic_proof(digest_hex: str) -> bytes:
@@ -402,11 +407,11 @@ def test_proofs_oddly_named_file_fails(name: str) -> None:
     assert any(p.startswith("proofs:") and "unexpected file" in p for p in problems), problems
 
 
-def test_proofs_the_real_head_proofs_pass() -> None:
-    report = verifier.run_checks(REAL_LEDGER.read_bytes(), real_snapshots(), real_proofs())
+def test_proofs_the_frozen_head_proofs_pass() -> None:
+    report = verifier.run_checks(FROZEN_LEDGER.read_bytes(), frozen_snapshots(), frozen_proofs())
     assert report.failures == []
     proof_check = next(c for c in report.checks if c.name == "proofs")
-    assert "2 proof" in proof_check.ok_text
+    assert "3 proof" in proof_check.ok_text  # seq 0, 3 and 6 in the frozen copy
 
 
 # --- 4. rules binding ----------------------------------------------------------------------
@@ -442,10 +447,10 @@ def test_rules_binding_is_reported_per_rules_seq() -> None:
     assert "rules seq 0 (2)" in binding.ok_text and "rules seq 3 (1)" in binding.ok_text
 
 
-def test_rules_binding_line_for_the_real_ledger_says_all_bound_to_seq_zero() -> None:
-    done = run_script(REAL_LEDGER)
+def test_rules_binding_line_for_the_frozen_ledger_says_all_bound_to_seq_zero() -> None:
+    done = run_script(FROZEN_LEDGER)
     assert done.returncode == 0, done.stdout
-    assert "PASS rules_binding: all 3 prediction/gap record(s) are bound to rules seq 0" in (
+    assert "PASS rules_binding: all 6 prediction/gap record(s) are bound to rules seq 0" in (
         done.stdout
     )
 
@@ -455,9 +460,9 @@ def test_rules_binding_line_for_the_real_ledger_says_all_bound_to_seq_zero() -> 
 
 def _drift(doc: bytes, universe: bytes) -> list[str]:
     return verifier.verify_bytes(
-        REAL_LEDGER.read_bytes(),
-        real_snapshots(),
-        real_proofs(),
+        FROZEN_LEDGER.read_bytes(),
+        frozen_snapshots(),
+        frozen_proofs(),
         rules_files=(("PREREGISTRATION.md", doc), ("universe.toml", universe)),
     )
 
@@ -490,7 +495,7 @@ def test_drift_compares_to_the_latest_rules_record() -> None:
 
 
 def test_drift_cli_passes_on_the_real_tree_and_prints_the_binding_line() -> None:
-    done = run_script(REAL_LEDGER, "--check-rules-files", PREREG, UNIVERSE)
+    done = run_script(FROZEN_LEDGER, "--check-rules-files", PREREG, UNIVERSE)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "result: PASS" in done.stdout and "FAIL" not in done.stdout
     assert "rules_binding" in done.stdout and "rules seq 0" in done.stdout
@@ -500,7 +505,7 @@ def test_drift_cli_passes_on_the_real_tree_and_prints_the_binding_line() -> None
 def test_drift_cli_fails_when_a_hashed_file_is_edited(tmp_path: Path) -> None:
     edited = tmp_path / "universe.toml"
     edited.write_bytes(UNIVERSE.read_bytes() + b"\n# edited\n")
-    done = run_script(REAL_LEDGER, "--check-rules-files", PREREG, edited)
+    done = run_script(FROZEN_LEDGER, "--check-rules-files", PREREG, edited)
     assert done.returncode == 1
     assert "FAIL rules_files: universe.toml" in done.stdout
 
@@ -508,8 +513,8 @@ def test_drift_cli_fails_when_a_hashed_file_is_edited(tmp_path: Path) -> None:
 def test_cli_uses_sibling_directories_and_the_explicit_options(tmp_path: Path) -> None:
     folder = tmp_path / "ledger"
     folder.mkdir()
-    (folder / "ledger.jsonl").write_bytes(REAL_LEDGER.read_bytes())
-    for sub, source in (("snapshots", real_snapshots()), ("proofs", real_proofs())):
+    (folder / "ledger.jsonl").write_bytes(FROZEN_LEDGER.read_bytes())
+    for sub, source in (("snapshots", frozen_snapshots()), ("proofs", frozen_proofs())):
         (folder / sub).mkdir()
         for name, blob in source.items():
             (folder / sub / name).write_bytes(blob)
@@ -518,7 +523,7 @@ def test_cli_uses_sibling_directories_and_the_explicit_options(tmp_path: Path) -
     broken = run_script(folder / "ledger.jsonl")
     assert broken.returncode == 1 and "FAIL snapshots: seq 2" in broken.stdout
     # An explicit snapshots directory is used instead of the sibling one.
-    fixed = run_script(folder / "ledger.jsonl", "--snapshots", REAL_SNAPSHOT_DIR)
+    fixed = run_script(folder / "ledger.jsonl", "--snapshots", FROZEN_SNAPSHOT_DIR)
     assert fixed.returncode == 0, fixed.stdout
     # An explicit directory that does not exist is unusable input.
     assert run_script(folder / "ledger.jsonl", "--proofs", tmp_path / "nope").returncode == 2
@@ -560,7 +565,7 @@ def test_the_verifier_runs_with_the_repo_packages_unavailable() -> None:
         "import sys, runpy\n"
         "sys.modules['nowcaster'] = None\n"
         "sys.modules['calledit_data'] = None\n"
-        f"sys.argv = ['verify_ledger.py', {str(REAL_LEDGER)!r}]\n"
+        f"sys.argv = ['verify_ledger.py', {str(FROZEN_LEDGER)!r}]\n"
         f"runpy.run_path({str(SCRIPT)!r}, run_name='__main__')\n"
     )
     done = subprocess.run(
@@ -579,9 +584,9 @@ def _flipped(data: bytes, index: int) -> bytes:
 
 
 def test_every_single_byte_flip_is_noticed() -> None:
-    ledger = REAL_LEDGER.read_bytes()
-    snapshots = real_snapshots()
-    proofs = real_proofs()
+    ledger = FROZEN_LEDGER.read_bytes()
+    snapshots = frozen_snapshots()
+    proofs = frozen_proofs()
     assert verifier.verify_bytes(ledger, snapshots, proofs) == []
     missed: list[str] = []
     for index in range(len(ledger)):
@@ -604,20 +609,22 @@ def test_every_single_byte_flip_is_noticed() -> None:
 
 
 def test_deleting_the_last_line_while_keeping_its_proof_fails() -> None:
-    truncated = _join(real_lines()[:-1])
-    problems = verifier.verify_bytes(truncated, real_snapshots(), real_proofs())
+    truncated = _join(frozen_lines()[:-1])
+    problems = verifier.verify_bytes(truncated, frozen_snapshots(), frozen_proofs())
     assert any(p.startswith("proofs:") and "beyond" in p for p in problems), problems
 
 
 def test_swapping_two_lines_fails() -> None:
-    swapped = _join(_swap(real_lines(), 2, 3))
-    assert verifier.verify_bytes(swapped, real_snapshots(), real_proofs())
+    swapped = _join(_swap(frozen_lines(), 2, 3))
+    assert verifier.verify_bytes(swapped, frozen_snapshots(), frozen_proofs())
 
 
 def test_appending_an_unchained_line_fails() -> None:
-    lines = real_lines()
+    lines = frozen_lines()
     unchained = canonicalize(
         {**json.loads(lines[-1]), "seq": str(len(lines)), "prev_hash": "d" * 64}
     ).encode("ascii")
-    problems = verifier.verify_bytes(_join([*lines, unchained]), real_snapshots(), real_proofs())
+    problems = verifier.verify_bytes(
+        _join([*lines, unchained]), frozen_snapshots(), frozen_proofs()
+    )
     assert any(p.startswith("prev_hash:") and f"seq {len(lines)}" in p for p in problems)
