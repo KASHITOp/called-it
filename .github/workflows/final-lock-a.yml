@@ -4,9 +4,10 @@
 #
 # Each cron below fires 138h43m before one company's earliest plausible reveal: 90h43m before the
 # 48h deadline, which leaves more than 24h of margin over the worst scheduler delay observed on
-# this repository (18h38m, docs/OPERATIONS.md). The case table in
-# the plan job maps each cron string to its company and to the year it is meant for; a fixed-date
-# cron that fires again a year later is a clean skip, never a lock (T-02-39).
+# this repository (20h12m, docs/OPERATIONS.md). The case table in the plan job maps each cron
+# string to its company and to the instant it is meant to fire (FIRE). The plan proceeds only
+# inside [FIRE, FIRE + 72h], so a run started late still locks even across New Year, and a
+# fixed-date cron that fires again a year later is a clean skip, never a lock (T-02-39).
 #
 # This file is a thin caller of lock.yml. It runs the reusable workflow in LIVE mode only: the mode
 # is the literal word live, never an expression, never an input (D-19 guardrail 2). A manual
@@ -73,14 +74,19 @@ jobs:
           ticker=""
           if [ "$EVENT" = "schedule" ]; then
             case "$CRON" in
-              "47 23 25 12 *") TICKER=DMART; YEAR=2026 ;;
-              "47 23 26 12 *") TICKER=TITAN; YEAR=2026 ;;
-              "47 23 31 12 *") TICKER=ETERNAL; YEAR=2026 ;;
+              "47 23 25 12 *") TICKER=DMART; FIRE=2026-12-25T23:47:00Z ;;
+              "47 23 26 12 *") TICKER=TITAN; FIRE=2026-12-26T23:47:00Z ;;
+              "47 23 31 12 *") TICKER=ETERNAL; FIRE=2026-12-31T23:47:00Z ;;
               *) echo "unknown schedule: no company is mapped to this cron"; exit 1 ;;
             esac
-            this_year="$(date -u +%Y)"
-            if [ "$this_year" != "$YEAR" ]; then
-              echo "skipped: this cron is for $YEAR and the year is $this_year (clean skip)"
+            # Proceed only inside [FIRE, FIRE + 72h], compared as UTC epoch seconds. A run GitHub
+            # starts late still locks, even across New Year; the same cron a year later is a clean
+            # skip. The hard stop after the reveal stays lock.yml's Guard
+            # (past_earliest_plausible_reveal).
+            fire_s="$(date -u -d "$FIRE" +%s)"
+            now_s="$(date -u +%s)"
+            if [ "$now_s" -lt "$fire_s" ] || [ "$now_s" -gt "$((fire_s + 72 * 3600))" ]; then
+              echo "skipped: this cron is meant for $FIRE and now is outside its 72h window (clean skip)"
             elif [ "$LOCKS_ENABLED" != "true" ]; then
               echo "skipped: LOCKS_ENABLED is not true (clean skip)"
             else

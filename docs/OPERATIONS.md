@@ -42,7 +42,19 @@ ETERNAL 6 Jan 2027 18:30 UTC. The 48-hour deadlines are therefore:
 | ETERNAL | 4 Jan 2027 18:30 |
 
 Each cron fires on a fixed date. The plan job in each file maps the cron string to a company and to
-the year it is meant for, so the same cron firing again in December 2027 is a clean skip, not a lock.
+the instant it is meant to fire (`FIRE`), and proceeds only while the current UTC time is inside
+`[FIRE, FIRE + 72h]`. A run GitHub starts late therefore still locks, even across New Year, and the
+same cron firing again in December 2027 is a clean skip, not a lock. The hard stop is unchanged:
+lock.yml's Guard refuses any lock at or after the earliest plausible reveal
+(`past_earliest_plausible_reveal`).
+
+Year-boundary fix (2026-12-16): until then the plan job compared the bare UTC year at run time
+with the year in the case table. Trigger A for ETERNAL (cron 31 Dec 23:47 UTC) would have been a
+green "clean skip" if GitHub had started it 13 minutes late or more, and every scheduled run on
+this repository has started 11 to 20 hours late. The 72h window replaces that comparison in both
+files; `tests/scripts/test_final_lock_schedule.py` runs the real plan script for every trigger at
++0, +13m, +20h, +36h, +71h and +72h (proceeds) and at +72h 1s, +73h and one year later (clean
+skip), plus the 1 Jan 00:13 UTC start of ETERNAL's trigger A.
 
 The scheduled path also needs the repository variable `LOCKS_ENABLED` set to `true` (it is set in
 Plan 02-14). While it is unset, a scheduled run does nothing. `lock.yml` checks the switch a second
@@ -130,10 +142,14 @@ injected failure, a repeat, a clean run) and the upgrade job on the scratch ledg
 ### Detection latency
 
 - A missed Tuesday weekly lock is seen at 04:23 UTC on Wednesday, about 22 hours after it was due.
+  A weekly record counts if it was locked within 36 hours of Tuesday 06:00 UTC (`WEEKLY_WINDOW`,
+  widened from 20h on 2026-12-16), so a lock that GitHub started late raises `weekly_missing` once
+  and the next watchdog run closes the issue. That is what happened on 15-16 Dec: the lock landed
+  19h42m late, the 00:35 watchdog opened issue #4, the 15:30 run closed it.
 - A missed trigger A is seen at 04:23 UTC on the second day after it, about 28h36m after A was due
-  (the alert window opens 112h before the reveal, so a run of A that GitHub started up to 18h38m
-  late is never reported as missing) and about
-  13h54m before that company's trigger B. The watchdog itself has started up to 15h34m late, so
+  (the alert window opens 112h before the reveal, 26h43m after A, so a run of A that GitHub started
+  up to 26h43m late is never reported as missing) and about
+  13h54m before that company's trigger B. The watchdog itself has started up to 20h12m late, so
   that alert can arrive after B. A person who reads the alert has time to dispatch B early
   or to fix the cause.
 - Any one valid final lock satisfies the watchdog, so if A ran and B did not, nothing is alerted:
@@ -268,22 +284,30 @@ anything; while it is unset every row is a clean skip.
 | Tue 5 Jan 2027 06:00 | Tue 5 Jan 11:30 | lock.yml weekly: ETERNAL only; DMART and TITAN are past their earliest plausible reveal and reported SKIPPED (`--skip-expired`) |
 
 The weekly cron fires every Tuesday after that too; once every company is past its reveal window a
-weekly run locks nothing and exits 0. The final-lock crons are fixed-date and skip cleanly in any
-other year.
+weekly run locks nothing and exits 0. The final-lock crons are fixed-date and skip cleanly outside
+their 72h window (so in any other year).
 
-### Observed scheduler delays (recorded 2026-12-11)
+### Observed scheduler delays (recorded 2026-12-11, updated 2026-12-16)
 
 | Workflow | Cron due (UTC) | Run created (UTC) | Delay | Run |
 |---|---|---|---|---|
 | lock.yml (schedule, skipped: switch off) | Tue 1 Dec 06:00 | Wed 2 Dec 00:38 | about 18h38m | 46780634540 |
 | lock.yml (schedule, skipped: switch off) | Tue 8 Dec 06:00 | Tue 8 Dec 17:23 | about 11h23m | 48117639822 |
 | watchdog.yml | 10 Dec 04:23 | 10 Dec 19:57 | about 15h34m | 48634190512 |
+| lock.yml (schedule, first live weekly lock, seq 4-6) | Tue 15 Dec 06:00 | Wed 16 Dec 01:42 | about 19h42m | 49695071336 |
+| collect.yml | 15 Dec 02:00 | 15 Dec 21:18 | about 19h18m | 49649846235 |
+| watchdog.yml | 15 Dec 04:23 | 16 Dec 00:35 | about 20h12m (worst so far) | 49684852377 |
 
 Trigger A of each company leads its 48-hour deadline by 90h43m and trigger B by 48h13m (moved on
 branch `final-lock-margin`, 2026-12-13, from 24h43m and 6h13m). Even if each starts as late as the
-worst delay observed here (18h38m), A keeps 72h05m and B 29h35m before the deadline, which
-`tests/scripts/test_final_lock_schedule.py` pins at 24h or more. The cost is an earlier final lock:
+worst delay observed here (20h12m), A keeps 70h31m and B 28h01m before the deadline, which
+`tests/scripts/test_final_lock_schedule.py` pins at 24h or more. The first watchdog run inside each
+company's `final_missing` window (04:23 UTC, 110h07m before the reveal) reports 62h07m before the
+48h deadline on time and 41h55m before it at a 20h12m start; the same test pins that at 24h or
+more. Inside the 72h window a run of B that GitHub started more than 48h13m late would lock after
+the 48h deadline but still before the reveal, which the Guard allows; at that point a manual
+dispatch should already have been made. The cost is an earlier final lock:
 the official call is still the last valid lock, so a later weekly lock before the reveal (Tue
 29 Dec 06:00 UTC for DMART and TITAN, Tue 5 Jan for ETERNAL) supersedes the final one, as it did
-before. If the first A run has not started within 19 hours of its cron, dispatch the final lock
+before. If the first A run has not started within 21 hours of its cron, dispatch the final lock
 by hand (manual fallback above).

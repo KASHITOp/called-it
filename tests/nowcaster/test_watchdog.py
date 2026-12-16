@@ -475,9 +475,28 @@ def test_weekly_window_boundaries() -> None:
         return codes(evaluate(make_input(ledger=ledger)))
 
     assert alerts_for(TUESDAY) == []  # the window opens at Tuesday 06:00 inclusive
-    assert alerts_for(TUESDAY + WEEKLY_WINDOW) == []  # and closes 20h later, inclusive
+    assert alerts_for(TUESDAY + WEEKLY_WINDOW) == []  # and closes 36h later, inclusive
     assert alerts_for(TUESDAY - timedelta(seconds=1)) == ["weekly_missing"]
     assert alerts_for(TUESDAY + WEEKLY_WINDOW + timedelta(seconds=1)) == ["weekly_missing"]
+
+
+def test_weekly_window_is_36h_and_counts_the_late_runs_seen_on_github() -> None:
+    assert timedelta(hours=36) == WEEKLY_WINDOW
+
+    def alerts_for(record_at: datetime) -> list[str]:
+        ledger = (
+            RULES,
+            prediction(1, "DMART", record_at),
+            prediction(2, "ETERNAL", record_at),
+            prediction(3, "TITAN", record_at),
+        )
+        return codes(evaluate(make_input(ledger=ledger)))
+
+    # 15 Dec 2026: the weekly lock was locked 19h42m43s after Tuesday 06:00 (run 49695071336)
+    assert alerts_for(TUESDAY + timedelta(hours=19, minutes=42, seconds=43)) == []
+    # the worst delay seen on this repository (watchdog run 49684852377), and well past the old 20h
+    assert alerts_for(TUESDAY + timedelta(hours=20, minutes=12)) == []
+    assert alerts_for(TUESDAY + timedelta(hours=30)) == []
 
 
 def test_a_tuesday_is_due_exactly_three_hours_after_0600() -> None:
