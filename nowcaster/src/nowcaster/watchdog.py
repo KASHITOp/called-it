@@ -47,7 +47,9 @@ WEEKLY_DUE_AFTER = timedelta(hours=3)  # a Tuesday is due 3h after 06:00, never 
 # up to 20h12m late (15 Dec 2026 weekly lock: 19h42m), so 20h was too tight to tell a late lock
 # from a missing one; 36h stays well inside the week.
 WEEKLY_WINDOW = timedelta(hours=36)
-FINAL_ALERT_BEFORE = timedelta(hours=112)  # a missing final lock is an alert from 112h before reveal
+FINAL_ALERT_BEFORE = timedelta(
+    hours=112
+)  # a missing final lock is an alert from 112h before reveal
 FINAL_DEADLINE_BEFORE = timedelta(hours=48)  # from 48h before the reveal the alert is "overdue"
 FINAL_ALERT_AFTER = timedelta(days=7)  # ... until 7 days after the earliest plausible reveal
 COLLECTOR_FRESHNESS = timedelta(hours=36)  # each expected subject needs a run within 36h
