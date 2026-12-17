@@ -51,6 +51,7 @@ COLUMNS: tuple[str, ...] = (
     "retrieved_at",
     "sha256",
     "verified",
+    "verified_by",
     "vintage",
     "period_end",
     "results_date",
@@ -170,6 +171,8 @@ def parse_history_csv(
             bad("sha256", "must be 64 lower-case hex characters")
         if get("verified") not in ("Y", "N"):
             bad("verified", "must be Y or N")
+        elif get("verified") == "Y" and not get("verified_by").strip():
+            bad("verified_by", "a verified row must say who or what verified it")
         if get("vintage") not in VINTAGES:
             bad("vintage", "must be first_reported or restated")
         available = _stamp(get("available_at"))

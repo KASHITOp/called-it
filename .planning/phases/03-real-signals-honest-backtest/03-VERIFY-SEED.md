@@ -1,6 +1,6 @@
 # 03-VERIFY-SEED: owner verification checklist for the extended revenue history
 
-**Status: 21 candidate rows, all `verified = N`. Nothing here is used by any backtest or lock until you flip rows to `Y`.**
+**Status (2026-12-17): owner verified; all 21 rows flipped to `verified = Y` (3 by owner PDF spot-check plus an independent second source, 18 by an independent second source; see the `verified_by` column). ETERNAL Q2FY23 `available_at` moved to 2022-11-11T18:29:59Z (more conservative).**
 
 File under check: `data/history/quarterly_revenue_history.csv`. Cached PDFs: `data/history/raw/<source_doc>` (gitignored, about 150 MB; `data/history/MANIFEST.csv` lists each file's sha256, size, URL and retrieval time, so you can re-download and compare hashes).
 

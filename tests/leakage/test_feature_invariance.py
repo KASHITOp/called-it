@@ -173,3 +173,31 @@ def test_a_knowable_control_row_does_change_the_features(
     assert after.canonical != before.canonical
     assert control_ids <= set(after.get("gst_nat_yoy").obs_ids)
     assert after.max_input_available_at == datetime(2026, 12, 4, 18, 29, 59, tzinfo=UTC)
+
+
+def test_a_value_loaded_after_the_lock_is_invisible_to_live_features(
+    migrated_db: sa.Engine,
+    universe: Universe,
+    reader_cls: type[PointInTimeReader],
+) -> None:
+    """Only ``ingested_at`` can hide this row: it was public (available_at < T) but our store
+    did not hold it yet at T, so a live lock could not have used it. Fails only leaky-ingested."""
+    _seed(migrated_db)
+    before = _build(migrated_db, universe, reader_cls, "live")
+    late = national_row(
+        month_end(2026, 10),
+        SENTINEL,
+        available_at=date_eod_ist_utc(date(2026, 12, 3)),
+        vintage="restated",
+        ref="plant-late",
+    )
+    plant(migrated_db, [late], ingested_at=T + ONE_SECOND)
+    late_ids = obs_ids_with_ref(migrated_db, "plant-late")
+    assert len(late_ids) == 1  # the premise: really stored
+
+    after = _build(migrated_db, universe, reader_cls, "live")
+    assert after.canonical == before.canonical
+    assert not {i for item in after.values for i in item.obs_ids} & late_ids
+    # The same row is legitimately known to a backtest at T (it was public), so it does count there.
+    backtest = _build(migrated_db, universe, reader_cls, "backtest")
+    assert late_ids <= set(backtest.get("gst_nat_yoy").obs_ids)

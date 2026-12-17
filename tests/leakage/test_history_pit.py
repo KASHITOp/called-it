@@ -28,6 +28,7 @@ from calledit_data.history import (
     HISTORY_CSV,
     HistoryRow,
     history_observations,
+    load_history,
     parse_history_csv,
 )
 from calledit_data.pit.reader import PointInTimeReader
@@ -159,3 +160,23 @@ def test_a_value_loaded_after_the_call_instant_is_invisible_in_live_mode(
     as_of = row.available_at + timedelta(days=1)  # public by then, but not yet loaded
     assert row.period_end.isoformat() not in _quarters(make_reader(engine, as_of, "live"), row)
     assert row.period_end.isoformat() in _quarters(make_reader(engine, as_of, "backtest"), row)
+
+
+def test_the_history_loader_stamps_ingestion_so_a_live_read_before_loading_sees_nothing(
+    make_reader: ReaderFactory,
+) -> None:
+    """Through the real loader: rows loaded at ``now`` are public earlier (``available_at``) but
+    were not in the store before ``now``, so a live read before ``now`` must not see them."""
+    now = datetime(2026, 12, 20, 12, 0, 0, tzinfo=UTC)
+    engine = fresh_store()
+    assert load_history(engine, REPO_ROOT / HISTORY_CSV, now=now) == len(REAL_ROWS)
+    row = REAL_ROWS[-1]
+    before_load = now - timedelta(days=1)
+    assert row.available_at < before_load
+    assert row.period_end.isoformat() not in _quarters(
+        make_reader(engine, before_load, "live"), row
+    )
+    assert row.period_end.isoformat() in _quarters(
+        make_reader(engine, before_load, "backtest"), row
+    )
+    assert row.period_end.isoformat() in _quarters(make_reader(engine, now + ONE_US, "live"), row)
