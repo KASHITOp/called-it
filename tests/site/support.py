@@ -37,6 +37,7 @@ INPUTS = (
     "config/universe.toml",
     "data/seed/quarterly_revenue.csv",
     "data/actuals/actuals.csv",
+    "data/backtest/phase3_summary.json",
 )
 
 

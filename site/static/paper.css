@@ -141,7 +141,8 @@ table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
 caption { text-align: left; font-style: italic; padding-bottom: var(--s1); }
 th, td { text-align: left; padding: var(--s1) var(--s2); border-bottom: 1px solid var(--ink-soft); vertical-align: top; }
 thead th { border-bottom: 2px solid var(--ink); }
-td.num { text-align: right; }
+td.num { text-align: right; white-space: nowrap; }
+tr.total th, tr.total td { font-weight: 700; border-top: 2px solid var(--ink); }
 tbody tr:nth-child(even) { background: var(--paper-deep); }
 .pass, .verified { color: var(--seal); font-weight: 700; }
 .fail, .unverified { color: var(--stamp); font-weight: 700; }

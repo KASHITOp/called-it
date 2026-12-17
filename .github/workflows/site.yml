@@ -22,6 +22,7 @@ on:
       - "config/**"
       - "data/seed/**"
       - "data/actuals/**"
+      - "data/backtest/**"
       - ".github/workflows/site.yml"
   workflow_run:
     workflows: [lock, final-lock-a, final-lock-b, watchdog]

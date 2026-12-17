@@ -19,6 +19,7 @@ EXPECTED_PAGES = {
     "rules.html",
     "corrections.html",
     "grading.html",
+    "backtest.html",
     "desk-dmart.html",
     "desk-titan.html",
     "desk-eternal.html",
@@ -38,7 +39,7 @@ def _ledger() -> list[dict]:
     return [json.loads(line) for line in raw.split(b"\n")[:-1]]
 
 
-def test_the_seven_sections_are_built(pages: dict[str, str]) -> None:
+def test_the_sections_are_built(pages: dict[str, str]) -> None:
     assert set(pages) == EXPECTED_PAGES
 
 

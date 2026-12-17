@@ -54,6 +54,7 @@ ACTUALS_FIELDS = [
     "notes",
 ]
 NICK = {"DMART": "DMart", "TITAN": "Titan", "ETERNAL": "Eternal"}
+BACKTEST_FILE = "data/backtest/phase3_summary.json"
 
 
 def esc(text: object) -> str:
@@ -214,6 +215,7 @@ class Inputs:
     actuals_bytes: bytes
     actuals_rows: list[dict]
     facts: dict[str, dict]
+    backtest: dict
     files: dict[str, bytes] = field(default_factory=dict)
 
     def file_src(self, rel: str, ts: str, anchor: str = "") -> Src:
@@ -252,6 +254,7 @@ def load(root: Path) -> Inputs:
         "config/universe.toml",
         "data/seed/quarterly_revenue.csv",
         "data/actuals/actuals.csv",
+        BACKTEST_FILE,
         "ledger/ledger.jsonl",
     ):
         files[rel] = (root / rel).read_bytes()
@@ -276,6 +279,7 @@ def load(root: Path) -> Inputs:
         actuals_bytes=files["data/actuals/actuals.csv"],
         actuals_rows=actuals_rows,
         facts={f["id"]: f for f in facts_doc["facts"]},
+        backtest=json.loads(files[BACKTEST_FILE].decode("utf-8")),
         files=files,
     )
 
@@ -384,6 +388,7 @@ NAV = [
     ("desk-titan.html", "Titan desk"),
     ("desk-eternal.html", "Eternal desk"),
     ("grading.html", "Grading"),
+    ("backtest.html", "Backtest"),
     ("corrections.html", "Corrections"),
 ]
 
@@ -516,20 +521,44 @@ def scoreboard(inp: Inputs) -> str:
 </section>"""
 
 
+def bt_src(inp: Inputs) -> Src:
+    """Provenance of every backtest figure: the summary file, its hash and the day it was copied."""
+    return inp.file_src(BACKTEST_FILE, inp.backtest["recorded_on"])
+
+
+def hit_rate(hits: int, folds: int) -> str:
+    return pct(Decimal(hits) / Decimal(folds))
+
+
+def backtest_box(inp: Inputs, heading: str = "h2") -> str:
+    bt, src = inp.backtest, bt_src(inp)
+    t = bt["totals"]
+    worst = min(
+        bt["companies"], key=lambda c: (Decimal(c["baseline_hits"]) / c["folds"], c["ticker"])
+    )
+    return f"""<section class="box box--backtest" aria-labelledby="bt-h">
+<{heading} id="bt-h">How good is the baseline? (backtest)</{heading}>
+<p class="stamp stamp--pending stamp--inline">Backtest, not live</p>
+<p>Replayed on {n(t["folds"], src)} past quarters, the baseline landed within {n(bt["within_band"], src)} on {n(t["baseline_hits"], src)} ({n(hit_rate(t["baseline_hits"], t["folds"]), src)}), with a mean error of {n(t["baseline_mape_pct"] + "%", src)}. {esc(NICK[worst["ticker"]])} managed {n(worst["baseline_hits"], src)} of {n(worst["folds"], src)}: bullion swings.</p>
+<p>So expect roughly a coin flip per call this quarter. {esc(NICK[worst["ticker"]])} is the likeliest miss.</p>
+<p><a href="backtest.html">The full backtest, with its working</a></p>
+</section>"""
+
+
 def corrections_items(inp: Inputs) -> list[str]:
     missed = inp.fact("missed_weekly_2026_12_08")
     enabled = inp.fact("locks_enabled")
     preds = [r for r in inp.records if r.kind == "prediction"]
     versions = sorted({r.data["model_version"] for r in preds})
     vsrc = preds[-1].src if preds else rules_record(inp).src
-    seed_src = inp.file_src("data/seed/quarterly_revenue.csv", rules_record(inp).ts)
+    bsrc, bt = bt_src(inp), inp.backtest
     quarters = sorted({r.data["fiscal_quarter"] for r in preds})
     qtext = ", ".join(n(fmt_q(q), vsrc) for q in quarters) or "this quarter"
     vtext = ", ".join(n(v, vsrc) for v in versions) or "none"
     return [
         f"""<li><strong>We missed a weekly lock.</strong> The weekly lock due on Tuesday {n(inp.facts["missed_weekly_2026_12_08"]["due"], missed)} never ran: go-live slipped by a week and the lock switch was still off, so the run was <a href="{esc(missed.href)}">skipped</a>. Locks have been on since {n(inp.facts["locks_enabled"]["when"], enabled)}. That week is gone. We do not backfill, because a lock made later is not a lock made then.</li>""",
         f"""<li><strong>Baseline only, for now.</strong> Every call for {qtext} in the ledger was made by the naive baseline ({vtext}): last year's quarter grown by the trailing trend. No model has made a live call, so there is no interval on any of them. The baseline is the yardstick a model must beat later, in public.</li>""",
-        f"""<li><strong>Our ridge model has never been tested on a real quarter.</strong> Its walk-forward backtest has zero folds, because the verified revenue history (<a href="{esc(seed_src.href)}">the seed file</a>, {n(f"{len(inp.seed_rows)} rows", seed_src)}) is too short to hold out a single quarter. Until that changes we make no claim about it at all.</li>""",
+        f"""<li><strong>Our model lost to our baseline. We&#8217;re publishing that.</strong> Replayed on {n(bt["totals"]["folds"], bsrc)} past quarters, {n("ridge v1", bsrc, "")} landed within {n(bt["within_band"], bsrc)} on {n(bt["totals"]["ridge_v1_hits"], bsrc)}, against {n(bt["totals"]["baseline_hits"], bsrc)} for the baseline, and its mean error was {n(bt["totals"]["ridge_v1_mape_pct"] + "%", bsrc)} against {n(bt["totals"]["baseline_mape_pct"] + "%", bsrc)}. It makes no live calls. This replaces our earlier line that ridge had never been tested: the revenue history has since grown enough to hold out folds. <a href="backtest.html">The backtest</a>.</li>""",
         """<li><strong>Not investment advice.</strong> These are revenue nowcasts for research and education. No buy or sell calls, no price targets, no recommendations.</li>""",
     ]
 
@@ -630,6 +659,7 @@ def build_index(inp: Inputs) -> str:
 <aside class="rail">
 {scoreboard(inp)}
 {rule_box(inp)}
+{backtest_box(inp)}
 {corrections_box(inp)}
 </aside>
 </div>
@@ -1025,6 +1055,71 @@ def build_corrections(inp: Inputs) -> str:
     )
 
 
+def build_backtest(inp: Inputs) -> str:
+    bt, src = inp.backtest, bt_src(inp)
+    t, v2 = bt["totals"], bt["ridge_v2"]
+    commit, report = bt["source_commit"], bt["source_file"]
+    worst = min(
+        bt["companies"], key=lambda c: (Decimal(c["baseline_hits"]) / c["folds"], c["ticker"])
+    )
+    rows = "".join(
+        f"""<tr><th scope="row">{esc(NICK[c["ticker"]])}</th>
+<td class="num">{n(c["folds"], src)}</td>
+<td class="num">{n(c["baseline_hits"], src)} of {n(c["folds"], src)} ({n(hit_rate(c["baseline_hits"], c["folds"]), src)})</td>
+<td class="num">{n(c["baseline_mape_pct"] + "%", src)}</td>
+<td class="num">{n(c["ridge_v1_hits"], src)} of {n(c["folds"], src)}</td>
+<td class="num">{n(c["ridge_v1_mape_pct"] + "%", src)}</td></tr>"""
+        for c in bt["companies"]
+    )
+    total_row = f"""<tr class="total"><th scope="row">All three</th>
+<td class="num">{n(t["folds"], src)}</td>
+<td class="num">{n(t["baseline_hits"], src)} of {n(t["folds"], src)} ({n(hit_rate(t["baseline_hits"], t["folds"]), src)})</td>
+<td class="num">{n(t["baseline_mape_pct"] + "%", src)}</td>
+<td class="num">{n(t["ridge_v1_hits"], src)} of {n(t["folds"], src)} ({n(hit_rate(t["ridge_v1_hits"], t["folds"]), src)})</td>
+<td class="num">{n(t["ridge_v1_mape_pct"] + "%", src)}</td></tr>"""
+    worst_name = esc(NICK[worst["ticker"]])
+    body = f"""<section class="page-head">
+<h1>How good is the baseline? (backtest)</h1>
+<p class="lead-deck">We replayed the baseline on quarters that have already been reported, locking each call {n(bt["lock_offset"], src)} before the earliest plausible reveal, which is when our first final lock fires. <strong>This is a backtest, not live results.</strong> Nothing on this page is a locked call or a ledger record, and none of it counts towards our live grades.</p>
+<p class="stamp stamp--pending stamp--inline">Backtest, not live</p>
+</section>
+<section aria-labelledby="bt-base-h">
+<h2 id="bt-base-h">The baseline</h2>
+<p>Of {n(t["folds"], src)} past quarters, the baseline landed within {n(bt["within_band"], src)} of the first-reported number on {n(t["baseline_hits"], src)} ({n(hit_rate(t["baseline_hits"], t["folds"]), src)}). Its mean absolute error was {n(t["baseline_mape_pct"] + "%", src)}. {worst_name} landed {n(worst["baseline_hits"], src)} of {n(worst["folds"], src)}: its revenue swings with bullion sales, and a naive rule cannot see them coming.</p>
+<p><strong>So expect roughly a coin flip per call this quarter. {worst_name} is the likeliest miss.</strong> We are saying so before the calls are graded, not after.</p>
+<div class="table-wrap"><table class="seed">
+<caption>Backtest, per company: past quarters replayed, hits within {n(bt["within_band"], src)}, and mean absolute error (MAPE)</caption>
+<thead><tr><th scope="col">Company</th><th scope="col">Folds</th><th scope="col">Baseline within {n(bt["within_band"], src)}</th><th scope="col">Baseline MAPE</th><th scope="col">{n("Ridge v1", src, "")} within {n(bt["within_band"], src)}</th><th scope="col">{n("Ridge v1", src, "")} MAPE</th></tr></thead>
+<tbody>{rows}{total_row}</tbody></table></div>
+<p class="small">A fold is one past quarter, predicted with only what was public at the lock time, then graded against the number the company first reported. Small samples: a handful of folds per company is not evidence of skill either way.</p>
+</section>
+<section aria-labelledby="bt-ridge-h">
+<h2 id="bt-ridge-h">{n("Ridge v1", src, "")} lost</h2>
+<p>Our first model lost to the baseline on {n(bt["ridge_v1_lost_folds"], src)} of {n(t["folds"], src)} folds: {n(t["ridge_v1_hits"], src)} within {n(bt["within_band"], src)}, and a mean error of {n(t["ridge_v1_mape_pct"] + "%", src)}. It was pooled across companies with no company term, so it predicted Eternal-sized growth for DMart. We published that instead of tuning it until it won.</p>
+</section>
+<section aria-labelledby="bt-next-h">
+<h2 id="bt-next-h">What is next</h2>
+<p>{n("Ridge v2", src, "")} is pre-registered in draft as a correction on the baseline, and it has run on nothing. It cannot be scored before about {n(v2["earliest_scoring_quarter"], src)}, because honest point-in-time data takes about two years to accumulate: a signal only counts once we have watched it arrive in real time, quarter after quarter. Until then the baseline is the only thing making live calls.</p>
+</section>
+<section aria-labelledby="bt-prov-h">
+<h2 id="bt-prov-h">Where these figures come from</h2>
+<dl class="facts facts--wide">
+<dt>Copied from</dt><dd>{lit(report)}, section Real data, at commit <a href="{REPO_URL}/commit/{esc(commit)}">{lit(commit)}</a>. Copied, not recomputed.</dd>
+<dt>SHA-256 of that report</dt><dd class="hash">{lit(bt["source_report_sha256"])}</dd>
+<dt>This page reads</dt><dd><a href="data/backtest_phase3_summary.json">{lit(BACKTEST_FILE)}</a>, SHA-256 <span class="hash">{lit(src.sha)}</span></dd>
+<dt>Lock offset</dt><dd>{n(bt["lock_offset"], src)} before the earliest plausible reveal. Locking {n("96h13m", src)} before gives the same table.</dd>
+</dl>
+<p class="small">Every figure above carries its source: hover or long-press it. Research and education only; nothing here is a buy or sell call.</p>
+</section>"""
+    return page(
+        inp,
+        "backtest.html",
+        "Backtest",
+        "How good is the CALLED IT. baseline? A labelled backtest on past quarters, with its provenance.",
+        body,
+    )
+
+
 def build_grading(inp: Inputs) -> str:
     gs = grades(inp)
     by_key = {(g.ticker, g.quarter): g for g in gs}
@@ -1114,6 +1209,7 @@ def build(root: Path, out: Path) -> list[str]:
         "rules.html": build_rules(inp),
         "corrections.html": build_corrections(inp),
         "grading.html": build_grading(inp),
+        "backtest.html": build_backtest(inp),
     }
     for company in companies(inp):
         pages[f"desk-{company['ticker'].lower()}.html"] = build_desk(inp, company)
@@ -1130,6 +1226,7 @@ def build(root: Path, out: Path) -> list[str]:
     copy_bytes(out / "rules" / "universe.toml", inp.universe_bytes)
     copy_bytes(out / "data" / "quarterly_revenue.csv", inp.seed_bytes)
     copy_bytes(out / "data" / "actuals.csv", inp.actuals_bytes)
+    copy_bytes(out / "data" / "backtest_phase3_summary.json", inp.files[BACKTEST_FILE])
     manifest = {
         "proofs": sorted(p.name for p in inp.proofs.values()),
         "snapshots": sorted(inp.snapshots),

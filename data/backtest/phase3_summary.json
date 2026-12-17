@@ -1,0 +1,53 @@
+{
+  "kind": "BACKTEST",
+  "label": "Backtest, not live results. Nothing here is a locked call or a ledger record.",
+  "source_commit": "1288f19",
+  "source_file": "reports/backtest-phase3.md",
+  "source_section": "Real data, Metrics (REAL)",
+  "source_report_sha256": "61a9431eae6f531402cc700718b9fe1c385ea23ef9b9438e052cbb0daa83700a",
+  "copied_not_recomputed": true,
+  "recorded_on": "2026-12-17",
+  "lock_offset": "138h43m",
+  "lock_offset_note": "Every fold locks at the earliest plausible reveal minus 138h43m (trigger A). Locking at 96h13m (trigger B) gives the same table.",
+  "within_band": "3%",
+  "companies": [
+    {
+      "ticker": "DMART",
+      "folds": 6,
+      "baseline_hits": 6,
+      "baseline_mape_pct": "1.65",
+      "ridge_v1_hits": 0,
+      "ridge_v1_mape_pct": "19.01"
+    },
+    {
+      "ticker": "ETERNAL",
+      "folds": 4,
+      "baseline_hits": 2,
+      "baseline_mape_pct": "2.89",
+      "ridge_v1_hits": 1,
+      "ridge_v1_mape_pct": "9.69"
+    },
+    {
+      "ticker": "TITAN",
+      "folds": 6,
+      "baseline_hits": 0,
+      "baseline_mape_pct": "15.89",
+      "ridge_v1_hits": 0,
+      "ridge_v1_mape_pct": "13.48"
+    }
+  ],
+  "totals": {
+    "folds": 16,
+    "baseline_hits": 8,
+    "baseline_mape_pct": "7.30",
+    "ridge_v1_hits": 1,
+    "ridge_v1_mape_pct": "14.61"
+  },
+  "ridge_v1_lost_folds": 11,
+  "ridge_v2": {
+    "status": "DRAFT pre-registration; a correction on the baseline; never run on any data",
+    "earliest_scoring_quarter": "Q4FY29",
+    "source": "docs/amendments/DRAFT-ridge-v2.md",
+    "source_commit": "1288f19"
+  }
+}
