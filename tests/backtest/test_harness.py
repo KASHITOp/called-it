@@ -117,10 +117,10 @@ def test_as_of_is_the_final_lock_offset_and_skips_are_never_graded(
         company = u.company(item.ticker)
         quarter = FiscalQuarter.parse(item.fiscal_quarter)
         expected = earliest_plausible_reveal(quarter, company.reveal_offset_days) - timedelta(
-            hours=72, minutes=43
+            hours=138, minutes=43
         )
         assert item.as_of == expected
-    assert timedelta(hours=72, minutes=43) == FINAL_LOCK_LEAD
+    assert timedelta(hours=138, minutes=43) == FINAL_LOCK_LEAD
 
     skipped = {(s.ticker, s.fiscal_quarter): s for s in report.skipped}
     graded = {(r.ticker, r.fiscal_quarter) for r in report.rows}

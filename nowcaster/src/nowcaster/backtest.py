@@ -4,7 +4,7 @@ Every call in the backtest is made the way a live final lock would make it:
 
 - **Fold instant (P-07).** A target quarter is predicted at its lock instant,
   ``lock_instant(company, Q) = earliest_plausible_reveal(Q, reveal_offset_days) - FINAL_LOCK_LEAD``
-  where ``FINAL_LOCK_LEAD`` is 72h43m, the lead of trigger A in ``final-lock-a.yml`` (a test
+  where ``FINAL_LOCK_LEAD`` is 138h43m, the lead of trigger A in ``final-lock-a.yml`` (a test
   pins the two together for every company). Folds come from
   ``nowcaster.splits.expanding_window_folds`` keyed on these instants.
 - **Training rows (P-09).** A (ticker, quarter) may train a fold only if its own lock instant
@@ -53,11 +53,11 @@ from nowcaster.universe import Break, Company
 
 LABEL: Final = "BACKTEST"
 
-# Trigger A of the final pre-reveal lock fires 72h43m before each company's earliest plausible
+# Trigger A of the final pre-reveal lock fires 138h43m before each company's earliest plausible
 # reveal (docs/OPERATIONS.md, .github/workflows/final-lock-a.yml). The backtest builds every
 # fold at the same offset, so a backtest call sees exactly as much of the quarter as the live
 # official call will (P-07, LEAK-05). tests/backtest/test_harness.py pins the equality.
-FINAL_LOCK_LEAD: Final = timedelta(hours=72, minutes=43)
+FINAL_LOCK_LEAD: Final = timedelta(hours=138, minutes=43)
 
 DATA_KINDS: tuple[str, ...] = ("SYNTHETIC", "REAL")
 MODEL_HIT_RULE: Final = (
@@ -81,7 +81,7 @@ class BacktestError(ValueError):
 
 
 def lock_instant(company: Company, quarter: FiscalQuarter) -> datetime:
-    """The live final-lock instant for ``quarter``: earliest plausible reveal - 72h43m (UTC)."""
+    """The live final-lock instant for ``quarter``: earliest plausible reveal - 138h43m (UTC)."""
     return earliest_plausible_reveal(quarter, company.reveal_offset_days) - FINAL_LOCK_LEAD
 
 
