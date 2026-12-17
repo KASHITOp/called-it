@@ -92,7 +92,7 @@ TIMING_NOTE: Final = (
 )
 REAL_DATA_NOTE: Final = (
     "Real revenue here is the verified seed (Q3FY25..Q2FY27) plus the owner-verified history "
-    "(data/history/quarterly_revenue_history.csv, first-reported, available_at = filing date at "
+    "(the history CSV, first-reported, available_at = filing date at "
     "end of day IST). All folds are first-reported values only. GST and Trends add nothing in "
     "any real fold (see above), so ridge uses only the quarter-of-year dummies and the break "
     "flag. Small n: a handful of folds per company, not evidence of skill either way."

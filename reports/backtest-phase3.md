@@ -12,7 +12,7 @@ Every row in this report is labelled BACKTEST. These are pseudo-real-time result
 ## Real data
 
 - Data kind: REAL
-- Horizon: 2026-12-17T15:35:00Z
+- Horizon: 2026-12-17T15:48:43Z
 - Model: ridge; min_train: 4
 - Revenue quarters in the store (first-reported seed plus history, read at the horizon):
 
@@ -99,7 +99,7 @@ Ridge did NOT beat the baseline on most folds. Ridge had the lower absolute erro
 - Per-fold n (training rows) is the n_train column of the graded rows; graded folds per company: DMART 6, ETERNAL 4, TITAN 6.
 
 - Lock timing: every fold locks at earliest plausible reveal minus 138h43m (trigger A, final-lock-a.yml). The official call is the last valid lock, usually trigger B at minus 96h13m, so this backtest is slightly conservative: it cuts the information 42h30m earlier than the official call would. The same folds at minus 96h13m are shown side by side below (same data, same model, same grading).
-- Real revenue here is the verified seed (Q3FY25..Q2FY27) plus the owner-verified history (data/history/quarterly_revenue_history.csv, first-reported, available_at = filing date at end of day IST). All folds are first-reported values only. GST and Trends add nothing in any real fold (see above), so ridge uses only the quarter-of-year dummies and the break flag. Small n: a handful of folds per company, not evidence of skill either way.
+- Real revenue here is the verified seed (Q3FY25..Q2FY27) plus the owner-verified history (the history CSV, first-reported, available_at = filing date at end of day IST). All folds are first-reported values only. GST and Trends add nothing in any real fold (see above), so ridge uses only the quarter-of-year dummies and the break flag. Small n: a handful of folds per company, not evidence of skill either way.
 
 ### Trigger B variant (REAL, lock at earliest plausible reveal minus 96h13m)
 
