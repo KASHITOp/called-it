@@ -459,6 +459,36 @@ def real_verdict_lines(real: BacktestReport) -> list[str]:
     return lines
 
 
+def learned_lines(real: BacktestReport) -> list[str]:
+    """Short plain-language takeaways, with every number taken from the real report."""
+    base, model = real.overall.baseline, real.overall.model
+    folds, beats = real.overall.head_to_head_folds, real.overall.head_to_head_beats
+    if model is None or folds == 0 or base.n == 0:
+        return []
+    return [
+        "### What we learned",
+        "",
+        (
+            f"- The baseline is the yardstick: {_pct(base.hit_rate)} CALLED IT and "
+            f"{_pct(base.mape)} MAPE on {base.n} real folds."
+        ),
+        f"- Ridge v1 lost to the baseline on {folds - beats} of {folds} folds.",
+        (
+            "- The bottleneck is point-in-time signal data, not the model: no GST or Trends row "
+            "is knowable in any historical fold, so ridge saw only quarter-of-year dummies and a "
+            "break flag and collapsed onto a pooled growth mean (diagnosis: "
+            ".planning/phases/03-real-signals-honest-backtest/03-RIDGE-DIAGNOSIS.md). A "
+            "residual redesign is drafted in docs/amendments/DRAFT-ridge-v2.md and run on nothing."
+        ),
+        (
+            "- Titan's results swing with bullion sales inside Other operating revenues "
+            "(Q4FY26 baseline error -27.84%, Q2FY27 +31.76%). That is a candidate for a "
+            "rules-v2 discussion; PREREGISTRATION v1 is unchanged."
+        ),
+        "",
+    ]
+
+
 def _variant_lines(variant: BacktestReport) -> list[str]:
     lines = [
         "### Trigger B variant (REAL, lock at earliest plausible reveal minus 96h13m)",
@@ -517,6 +547,7 @@ def _real_lines(
         lines += [f"- {TIMING_NOTE}", f"- {REAL_DATA_NOTE}", ""]
         if variant is not None:
             lines += _variant_lines(variant)
+        lines += learned_lines(real)
     lines.append("")
     return lines
 

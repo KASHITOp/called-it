@@ -362,7 +362,7 @@
         "ticker": "TITAN"
       }
     ],
-    "horizon": "2026-12-17T15:48:43Z",
+    "horizon": "2026-12-17T16:35:29Z",
     "inventory": {
       "gst": [
         {
@@ -438,7 +438,7 @@
           "rows": 0
         }
       ],
-      "horizon": "2026-12-17T15:48:43Z",
+      "horizon": "2026-12-17T16:35:29Z",
       "revenue": {
         "DMART": [
           "Q1FY24",
@@ -1967,7 +1967,7 @@
           "ticker": "TITAN"
         }
       ],
-      "horizon": "2026-12-17T15:48:43Z",
+      "horizon": "2026-12-17T16:35:29Z",
       "label": "BACKTEST",
       "leakage_violations": 0,
       "min_train": 4,

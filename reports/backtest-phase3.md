@@ -12,7 +12,7 @@ Every row in this report is labelled BACKTEST. These are pseudo-real-time result
 ## Real data
 
 - Data kind: REAL
-- Horizon: 2026-12-17T15:48:43Z
+- Horizon: 2026-12-17T16:35:29Z
 - Model: ridge; min_train: 4
 - Revenue quarters in the store (first-reported seed plus history, read at the horizon):
 
@@ -117,6 +117,13 @@ Ridge did NOT beat the baseline on most folds. Ridge had the lower absolute erro
 - CALLED IT (within 3%) hits: baseline 8 of 16 (50.00%), ridge 1 of 16 (6.25%).
 - MAPE: baseline 7.30%, ridge 14.61%.
 - Per-fold n (training rows) is the n_train column of the graded rows; graded folds per company: DMART 6, ETERNAL 4, TITAN 6.
+
+### What we learned
+
+- The baseline is the yardstick: 50.00% CALLED IT and 7.30% MAPE on 16 real folds.
+- Ridge v1 lost to the baseline on 11 of 16 folds.
+- The bottleneck is point-in-time signal data, not the model: no GST or Trends row is knowable in any historical fold, so ridge saw only quarter-of-year dummies and a break flag and collapsed onto a pooled growth mean (diagnosis: .planning/phases/03-real-signals-honest-backtest/03-RIDGE-DIAGNOSIS.md). A residual redesign is drafted in docs/amendments/DRAFT-ridge-v2.md and run on nothing.
+- Titan's results swing with bullion sales inside Other operating revenues (Q4FY26 baseline error -27.84%, Q2FY27 +31.76%). That is a candidate for a rules-v2 discussion; PREREGISTRATION v1 is unchanged.
 
 
 ## Harness proof - SYNTHETIC - NOT REAL DATA

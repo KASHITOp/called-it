@@ -237,3 +237,19 @@ point-in-time before the collector's first live fetch; RUN-LOG D6-D12.
 ## Invariants (checked 2026-12-13)
 `ledger/` unchanged since 4a9553e (seq 0-3, head 5ce23711...ef7ed2); PREREGISTRATION.md and
 config/universe.toml unchanged; LOCKS_ENABLED unset; nothing from `phase-3` merged to `main`.
+
+## Phase 3 history, real backtest and freeze (status block 12, 2026-12-17; branch `phase-3`)
+- Extended revenue history: `data/history/quarterly_revenue_history.csv`, 21 rows (DMART 6, TITAN 6,
+  ETERNAL 9), all `verified=Y` by the owner (see `verified_by`), sha256 manifest in
+  `data/history/MANIFEST.csv`, PDFs cached locally under `data/history/raw/` (gitignored). Eternal
+  Q4FY22 and Q1FY23 not found: BLOCKERS B-07. The live seed, ledger, PREREGISTRATION and universe are
+  untouched, and a test proves the Q3FY27 lock is byte-identical with and without the history.
+- Real backtest (seed + history, first-reported): DMART 6, ETERNAL 4, TITAN 6 folds. Baseline 8 of 16
+  CALLED IT, MAPE 7.30%; ridge v1 1 of 16, MAPE 14.61%; ridge had the lower absolute error on 5 of 16.
+  Fold lock is earliest plausible reveal minus 138h43m (trigger A, as moved on main); the 96h13m
+  variant is identical. See `reports/backtest-phase3.md` ("What we learned").
+- Ridge v1 diagnosis: not a bug; a pooled, company-blind model collapsing onto Eternal-dominated mean
+  growth (`03-RIDGE-DIAGNOSIS.md`). Redesign drafted, not run: `docs/amendments/DRAFT-ridge-v2.md`.
+- Main merged into phase-3 (docs conflicts resolved, both sides kept; `FINAL_LOCK_LEAD` set to 138h43m).
+  CI green on all 4 jobs. PR #2 stays a draft, DO NOT MERGE.
+- **phase-3 is FROZEN until after the Q3FY27 reveals** (owner instruction): no further commits.
