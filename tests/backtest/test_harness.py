@@ -430,3 +430,15 @@ def test_final_lock_lead_equals_trigger_a_for_every_company() -> None:
         reveal = earliest_plausible_reveal(quarter, company.reveal_offset_days)
         assert reveal - FINAL_LOCK_LEAD == triggers[company.ticker]
         assert lock_instant(company, quarter) == triggers[company.ticker]
+
+
+def test_trigger_b_lead_variant_moves_the_lock_instant_later_by_42h30m() -> None:
+    from nowcaster.backtest import TRIGGER_B_LEAD
+
+    u = universe()
+    company = u.enabled()[0]
+    quarter = FiscalQuarter.parse("Q3FY27")
+    a = lock_instant(company, quarter)
+    b = lock_instant(company, quarter, TRIGGER_B_LEAD)
+    assert TRIGGER_B_LEAD == timedelta(hours=96, minutes=13)
+    assert b - a == timedelta(hours=42, minutes=30)

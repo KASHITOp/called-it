@@ -58,6 +58,9 @@ LABEL: Final = "BACKTEST"
 # fold at the same offset, so a backtest call sees exactly as much of the quarter as the live
 # official call will (P-07, LEAK-05). tests/backtest/test_harness.py pins the equality.
 FINAL_LOCK_LEAD: Final = timedelta(hours=138, minutes=43)
+# Trigger B (final-lock-b.yml) fires 96h13m before the earliest plausible reveal; the official
+# call is the last valid lock, usually this one. Used only for the side-by-side report variant.
+TRIGGER_B_LEAD: Final = timedelta(hours=96, minutes=13)
 
 DATA_KINDS: tuple[str, ...] = ("SYNTHETIC", "REAL")
 MODEL_HIT_RULE: Final = (
@@ -80,9 +83,15 @@ class BacktestError(ValueError):
     """The harness was configured wrongly or a reader broke its contract."""
 
 
-def lock_instant(company: Company, quarter: FiscalQuarter) -> datetime:
-    """The live final-lock instant for ``quarter``: earliest plausible reveal - 138h43m (UTC)."""
-    return earliest_plausible_reveal(quarter, company.reveal_offset_days) - FINAL_LOCK_LEAD
+def lock_instant(
+    company: Company, quarter: FiscalQuarter, lead: timedelta = FINAL_LOCK_LEAD
+) -> datetime:
+    """The live final-lock instant for ``quarter``: earliest plausible reveal - 138h43m (UTC).
+
+    ``lead`` defaults to trigger A (138h43m). The report's side-by-side variant passes the
+    trigger-B lead (96h13m, ``TRIGGER_B_LEAD``); nothing else does.
+    """
+    return earliest_plausible_reveal(quarter, company.reveal_offset_days) - lead
 
 
 def _revenue_key(ticker: str) -> str:
@@ -320,6 +329,7 @@ class WalkForward:
         data_kind: str,
         model: GrowthModel | None = None,
         min_train: int = 4,
+        lead: timedelta = FINAL_LOCK_LEAD,
     ) -> None:
         if data_kind not in DATA_KINDS:
             raise BacktestError(f"data_kind must be one of {', '.join(DATA_KINDS)}")
@@ -335,6 +345,7 @@ class WalkForward:
         self.data_kind = data_kind
         self.model = model
         self.min_train = min_train
+        self.lead = lead
         self._by_ticker = {c.ticker: c for c in self.companies}
         self._ranges = tuple(b for b in self.breaks if b.kind == "quarter_range")
         self._feature_cache: dict[tuple[str, FiscalQuarter, datetime], FeatureRow] = {}
@@ -408,7 +419,7 @@ class WalkForward:
             if not known:
                 continue
             quarter = known[0]
-            while lock_instant(company, quarter) < self.horizon:
+            while lock_instant(company, quarter, self.lead) < self.horizon:
                 targets.add((company.ticker, quarter))
                 quarter = quarter.shift(1)
         return targets
@@ -444,7 +455,7 @@ class WalkForward:
                 ctx.rounding = ROUND_HALF_EVEN
                 growth = current.value / base.value - 1
             company = self._by_ticker[ticker]
-            own = lock_instant(company, quarter)
+            own = lock_instant(company, quarter, self.lead)
             features = self._features(company, quarter, own)
             rows.append(
                 TrainingRow(
@@ -469,7 +480,7 @@ class WalkForward:
         targets = self._targets(first)
 
         def reveal(ticker: str, quarter: FiscalQuarter) -> datetime:
-            return lock_instant(self._by_ticker[ticker], quarter)
+            return lock_instant(self._by_ticker[ticker], quarter, self.lead)
 
         def label(ticker: str, quarter: FiscalQuarter) -> datetime | None:
             obs = first.get((ticker, quarter))
@@ -666,6 +677,7 @@ __all__ = [
     "REASON_INSUFFICIENT_TRAINING",
     "REASON_NO_ACTUAL",
     "REASON_NO_FOLD",
+    "TRIGGER_B_LEAD",
     "BacktestError",
     "BacktestReport",
     "BacktestRow",

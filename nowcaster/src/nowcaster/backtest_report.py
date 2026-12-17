@@ -83,6 +83,20 @@ SYNTHETIC_NOTE: Final = (
     "https://example.invalid/SYNTHETIC/). It shows that the harness runs end to end, grades by "
     "PREREGISTRATION section 9 and passes its leakage audit. It says nothing about any company."
 )
+TIMING_NOTE: Final = (
+    "Lock timing: every fold locks at earliest plausible reveal minus 138h43m (trigger A, "
+    "final-lock-a.yml). The official call is the last valid lock, usually trigger B at minus "
+    "96h13m, so this backtest is slightly conservative: it cuts the information 42h30m earlier "
+    "than the official call would. The same folds at minus 96h13m are shown side by side below "
+    "(same data, same model, same grading)."
+)
+REAL_DATA_NOTE: Final = (
+    "Real revenue here is the verified seed (Q3FY25..Q2FY27) plus the owner-verified history "
+    "(data/history/quarterly_revenue_history.csv, first-reported, available_at = filing date at "
+    "end of day IST). All folds are first-reported values only. GST and Trends add nothing in "
+    "any real fold (see above), so ridge uses only the quarter-of-year dummies and the break "
+    "flag. Small n: a handful of folds per company, not evidence of skill either way."
+)
 HEAD_TO_HEAD_ZERO: Final = (
     "SYNTHETIC harness validation: no graded folds with a ridge point, so no comparison is "
     "possible and nothing is claimed."
@@ -409,14 +423,71 @@ def _inventory_lines(title: str, items: Sequence[SeriesInventory]) -> list[str]:
     return lines
 
 
-def _real_lines(real: BacktestReport, inventory: Inventory) -> list[str]:
+def real_verdict_lines(real: BacktestReport) -> list[str]:
+    """Plain head-to-head on real folds: the CALLED IT (3%) rule, MAPE and per-fold n."""
+    base, model = real.overall.baseline, real.overall.model
+    folds, beats = real.overall.head_to_head_folds, real.overall.head_to_head_beats
+    lines = ["### Head-to-head (REAL)", ""]
+    if model is None or folds == 0:
+        return lines + ["No graded folds with a ridge point; no comparison is possible.", ""]
+    per = {}
+    for row in real.rows:
+        if row.model is not None:
+            per.setdefault(row.ticker, [0, 0])
+            per[row.ticker][1] += 1
+            per[row.ticker][0] += 1 if row.model.beat_baseline else 0
+    wins = ", ".join(f"{t} {a} of {b}" for t, (a, b) in sorted(per.items()))
+    verdict = (
+        "Ridge did NOT beat the baseline on most folds."
+        if beats * 2 <= folds
+        else "Ridge beat the baseline on most folds."
+    )
+    lines += [
+        f"{verdict} Ridge had the lower absolute error on {beats} of {folds} folds ({wins}).",
+        "",
+        (
+            f"- CALLED IT (within 3%) hits: baseline {base.hits} of {base.n} "
+            f"({_pct(base.hit_rate)}), ridge {model.hits} of {model.n} ({_pct(model.hit_rate)})."
+        ),
+        f"- MAPE: baseline {_pct(base.mape)}, ridge {_pct(model.mape)}.",
+        (
+            "- Per-fold n (training rows) is the n_train column of the graded rows; graded folds "
+            "per company: " + ", ".join(f"{t} {n}" for t, n in real_fold_counts(real).items()) + "."
+        ),
+        "",
+    ]
+    return lines
+
+
+def _variant_lines(variant: BacktestReport) -> list[str]:
+    lines = [
+        "### Trigger B variant (REAL, lock at earliest plausible reveal minus 96h13m)",
+        "",
+        (
+            "Same data, model and grading as above; only the fold instant moves 42h30m later. "
+            "When the table matches the one above, no input changed in that window: revenue "
+            "filings land weeks before either instant, and GST and Trends contribute nothing to "
+            "any real fold."
+        ),
+        "",
+    ]
+    rows = [_metrics_cells(t, s) for t, s in sorted(variant.by_company.items())]
+    rows.append(_metrics_cells("overall", variant.overall))
+    lines += _table(_METRICS_HEADER, rows)
+    lines += [""] + real_verdict_lines(variant)[2:]
+    return lines
+
+
+def _real_lines(
+    real: BacktestReport, inventory: Inventory, variant: BacktestReport | None = None
+) -> list[str]:
     lines = [
         "## Real data",
         "",
         f"- Data kind: {real.data_kind}",
         f"- Horizon: {format_ts(real.horizon)}",
         f"- Model: {real.model_name or _NONE}; min_train: {real.min_train}",
-        "- Revenue quarters in the store (first-reported seed, read at the horizon):",
+        "- Revenue quarters in the store (first-reported seed plus history, read at the horizon):",
         "",
     ]
     lines += _table(
@@ -442,6 +513,10 @@ def _real_lines(real: BacktestReport, inventory: Inventory) -> list[str]:
         lines += _skipped_lines(real.skipped)
     else:
         lines += _graded_lines(real, "REAL")
+        lines += ["", *real_verdict_lines(real)]
+        lines += [f"- {TIMING_NOTE}", f"- {REAL_DATA_NOTE}", ""]
+        if variant is not None:
+            lines += _variant_lines(variant)
     lines.append("")
     return lines
 
@@ -490,7 +565,12 @@ def _synthetic_lines(synthetic: BacktestReport) -> list[str]:
     return lines
 
 
-def render_markdown(real: BacktestReport, synthetic: BacktestReport, inventory: Inventory) -> str:
+def render_markdown(
+    real: BacktestReport,
+    synthetic: BacktestReport,
+    inventory: Inventory,
+    variant: BacktestReport | None = None,
+) -> str:
     """The committed markdown report. LF line endings, ASCII, ends with one newline."""
     if real.data_kind != "REAL" or synthetic.data_kind != "SYNTHETIC":
         raise ValueError("render_markdown needs a REAL report and a SYNTHETIC report")
@@ -507,7 +587,7 @@ def render_markdown(real: BacktestReport, synthetic: BacktestReport, inventory: 
         f"- {GST_NOTE}",
         "",
     ]
-    lines += _real_lines(real, inventory)
+    lines += _real_lines(real, inventory, variant)
     lines += _synthetic_lines(synthetic)
     text = "\n".join(lines).rstrip("\n") + "\n"
     return text
@@ -631,7 +711,12 @@ def _series_json(item: SeriesInventory) -> dict[str, Any]:
     }
 
 
-def render_json(real: BacktestReport, synthetic: BacktestReport, inventory: Inventory) -> str:
+def render_json(
+    real: BacktestReport,
+    synthetic: BacktestReport,
+    inventory: Inventory,
+    variant: BacktestReport | None = None,
+) -> str:
     """The committed JSON report: sorted keys, two-space indent, ASCII, Decimals as strings."""
     if real.data_kind != "REAL" or synthetic.data_kind != "SYNTHETIC":
         raise ValueError("render_json needs a REAL report and a SYNTHETIC report")
@@ -644,6 +729,9 @@ def render_json(real: BacktestReport, synthetic: BacktestReport, inventory: Inve
     }
     real_json["fold_counts"] = real_fold_counts(real)
     real_json["zero_fold_statement"] = zero_fold_statement(real, inventory)
+    if variant is not None:
+        real_json["trigger_b_variant"] = _report_json(variant)
+        real_json["timing_note"] = TIMING_NOTE
     synthetic_json = _report_json(synthetic)
     synthetic_json["head_to_head"] = head_to_head_text(synthetic)
     document: Mapping[str, Any] = {

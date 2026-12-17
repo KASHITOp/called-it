@@ -1269,7 +1269,7 @@ def backtest(
     """
     # Imported here only, so no other nowcast command (and never the lock) loads scikit-learn.
     from nowcaster import backtest_report
-    from nowcaster.backtest import WalkForward, leakage_violations
+    from nowcaster.backtest import TRIGGER_B_LEAD, WalkForward, leakage_violations
     from nowcaster.ridge import RidgeGrowthModel
     from nowcaster.synthetic import synthetic_store
 
@@ -1293,6 +1293,15 @@ def backtest(
 
         real = WalkForward(
             companies, loaded.breaks, real_reader, horizon, "REAL", model=RidgeGrowthModel()
+        ).run()
+        variant = WalkForward(
+            companies,
+            loaded.breaks,
+            real_reader,
+            horizon,
+            "REAL",
+            model=RidgeGrowthModel(),
+            lead=TRIGGER_B_LEAD,
         ).run()
         inventory = backtest_report.read_inventory(companies, real_reader(horizon))
     except sa.exc.SQLAlchemyError as exc:
@@ -1318,7 +1327,7 @@ def backtest(
     finally:
         synthetic_engine.dispose()
 
-    for report in (real, synthetic):
+    for report in (real, variant, synthetic):
         bad = leakage_violations(report)
         if bad:
             typer.echo(
@@ -1328,8 +1337,8 @@ def backtest(
             )
             raise typer.Exit(1)
 
-    markdown = backtest_report.render_markdown(real, synthetic, inventory)
-    document = backtest_report.render_json(real, synthetic, inventory)
+    markdown = backtest_report.render_markdown(real, synthetic, inventory, variant)
+    document = backtest_report.render_json(real, synthetic, inventory, variant)
     md_path = out / f"{backtest_report.REPORT_STEM}.md"
     json_path = out / f"{backtest_report.REPORT_STEM}.json"
     try:
