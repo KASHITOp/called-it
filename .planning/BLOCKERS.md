@@ -26,3 +26,17 @@ filings (verified = Y by the owner) is needed before the Phase 3 backtest says a
 No `.xlsx` was downloaded in the unattended run (RUN-LOG D7). Before any GST number is trusted,
 download `statewise_GST_collection_2026-27.xlsx` from https://www.gst.gov.in/download/gststatistics
 into `data/seed/gst/` and run the GST parser test against it (branch `phase-3`).
+
+## B-06. Eternal Q4FY22 and Q1FY23 first-reported filings not found (owner data work)
+The history work (`data/history/`, `03-VERIFY-SEED.md`) needs 10 extra Eternal quarters (Q4FY22 to
+Q2FY25) for 6 real folds. 8 are collected (Q2FY23 to Q2FY25). The Eternal investor-relations page
+lists shareholder letters only back to Q2FY23, and a search found no company-hosted copy of the
+Q4FY22 or Q1FY23 results filing. Only comparative columns exist in later filings (Q1FY23 June-22
+14,139 INR million in the Q2FY23 filing; Q4FY22 12,118 INR million in the Q4FY23 letter, marked
+"refer note 8", so likely recast). Those are restated or comparative figures, not first-reported,
+so they are deliberately not entered as candidates (never synthesise). Owner action: fetch the
+two results filings from BSE/NSE (Zomato Ltd, May 2022 and Aug 2022) by hand and give me the file
+and filing time; DMART and TITAN are complete (6 of 6 each).
+
+Also note (all rows): exact exchange timestamps are unobtainable without automating BSE/NSE, so
+`available_at` uses the documented `rule:date_eod_ist` late bound (see `03-VERIFY-SEED.md`).

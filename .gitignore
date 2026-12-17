@@ -14,3 +14,6 @@ __pycache__/
 *.ots.bak
 web/node_modules/
 /rehearsal/
+
+# Phase 3 history: cached filing PDFs (about 150 MB); the sha256 manifest is committed instead
+/data/history/raw/
