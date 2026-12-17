@@ -4,6 +4,8 @@ ledger/** -text
 *.ots binary
 data/seed/*.csv -text
 tests/fixtures/hash_vectors.json -text
+data/seed/trends/*.csv -text
+data/seed/gst/*.xlsx binary
 site/** text eol=lf
 data/actuals/*.csv -text
 tests/fixtures/ledger_seq*/** -text
