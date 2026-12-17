@@ -36,9 +36,10 @@ Run these on a clean checkout of `main`, from the repository root.
    you by email.
 
 4. Decide on the scheduler-delay risk (`docs/OPERATIONS.md`, "Observed scheduler delays"):
-   scheduled runs on this repository have started 11 to 19 hours late. Trigger B keeps 6h13m of
-   margin before each 48-hour deadline. Either accept it and plan to watch the 28 Dec run, or
-   move the final-lock crons earlier in a commit of your own before 28 Dec.
+   scheduled runs on this repository have started 11 to 19 hours late. The final-lock crons now
+   fire 138h43m (A) and 96h13m (B) before each earliest plausible reveal, so each keeps more than
+   24 hours before its 48-hour deadline even at the worst delay seen (18h38m). Watch the first A
+   run (DMART, Fri 25 Dec 2026 23:47 UTC). Evidence: 02-14-EVIDENCE.md section 6.5.
 
 ## 2. Set the three repository variables (in this order, LOCKS_ENABLED last)
 

@@ -269,7 +269,7 @@ jobs:
         run: |
           mkdir -p build
           gh api --paginate "repos/${GH_REPO}/actions/workflows?per_page=100" > build/workflows-raw.json
-          jq -s '[.[].workflows[] | {key: (.path | split("/") | last), value: .state}] | from_entries | with_entries(select(.key == "collect.yml" or .key == "lock.yml" or .key == "final-lock-a.yml" or .key == "final-lock-b.yml" or .key == "watchdog.yml"))' build/workflows-raw.json > build/workflow-states.json
+          jq -s '[.[].workflows[] | {key: (.path | split("/") | last), value: .state}] | from_entries | with_entries(select(.key == "collect.yml" or .key == "lock.yml" or .key == "final-lock-a.yml" or .key == "final-lock-b.yml" or .key == "watchdog.yml" or .key == "site.yml"))' build/workflows-raw.json > build/workflow-states.json
           jq -e 'length > 0' build/workflow-states.json >/dev/null
           echo "workflow states:"
           cat build/workflow-states.json

@@ -32,10 +32,13 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: First Baseline-Only Lock** - Critical path. Scaffold, point-in-time store, leakage guard, seed revenue, baseline and ledger, ending in a hash-locked, git- and OTS-witnessed Q3 FY27 call by 1 Dec 2026
 - [ ] **Phase 2: The Record Runs Itself** - Daily forward collectors, weekly locks, a ledger verifier, a redundant final lock and CI, all running unattended on GitHub Actions
-- [ ] **Phase 3: Real Signals & Honest Backtest** - GST and Trends history with honest availability, a 5-8 feature builder, and a walk-forward baseline backtest kept apart from the live record (BUILT on branch `phase-3`, AWAITING OWNER REVIEW; not on main)
-- [ ] **Phase 4: Main Model Joins the Ledger** - Frozen, versioned ridge with 80% intervals, locked weekly by mid-December, graded by the published rules, and reported against the baseline whichever wins
+- [ ] **Phase 3: Real Signals & Honest Backtest** - GST and Trends history with honest availability, a 5-8 feature builder, and a walk-forward baseline backtest kept apart from the live record
+- [ ] **Phase 4: The Public Paper** - Static salmon-pink broadsheet on GitHub Pages, baked from the ledger, with an in-browser chain verifier and a build-time grading template (owner re-scope of 2026-12-15; see `.planning/phases/04-the-public-paper/`)
+- [ ] **Phase 4M (deferred, was Phase 4): Main Model Joins the Ledger** - Frozen, versioned ridge with 80% intervals, locked weekly by mid-December, graded by the published rules, and reported against the baseline whichever wins
 - [ ] **Phase 5: The Broadsheet Goes Live** - Read-only API, static export and the salmon-pink broadsheet on Vercel before ~20 Dec, refreshed automatically by cron
 - [ ] **Phase 6: Results Day, Explanations & Handover** - Convergence chart, what-the-model-saw and what-moved-it panels, results-day stamps, a one-command pipeline and an honest README
+
+> Phase 3 status on branch `phase-3` (not on main): BUILT, AWAITING OWNER REVIEW. Extended revenue history candidates and leakage tests added 2026-12-17 (`03-VERIFY-SEED.md`); all rows unverified.
 
 ## Phase Details
 
@@ -163,7 +166,13 @@ Plans:
 - [x] 03-05: GST 2.0 DRAFT only (`docs/amendments/DRAFT-gst2.md`); criterion 5's freeze and rules record are the owner's decision
 **Status (2026-12-13):** criteria 1-4 met only on SYNTHETIC inputs; criterion 1 not met on real files (no `.xlsx` downloaded); criterion 2's live trendspyg half deferred (P-04); criterion 5 narrowed to a draft. See `03-DATA-GAP.md` for what a real backtest needs.
 
-### Phase 4: Main Model Joins the Ledger
+### Phase 4: The Public Paper
+**Goal**: The record is readable by anyone: a static broadsheet at https://kashitop.github.io/called-it/ shows every lock, re-verifies the hash chain in the browser, prints the hashed rules and grades each call after its reveal, without ever writing to the record.
+**Re-scope note (2026-12-15, PROVISIONAL)**: the owner's brief made the public site Phase 4 on GitHub Pages. It takes over the paper part of Phase 5 (Vercel, API and cron export are not needed for a static paper). The ridge model work keeps its plan below as Phase 4M; Phase 3 lives on branch `phase-3`.
+**Plans**: 04-01 (build, tests, site.yml, deploy)
+**Success Criteria**: live URL shows the head seq; in-browser verifier PASSes on the live ledger and FAILs on tampered copies in tests (parity with scripts/verify_ledger.py); provenance, determinism and no-invention tests pass; site.yml and CI green.
+
+### Phase 4M (deferred, was Phase 4): Main Model Joins the Ledger
 **Goal**: By mid-December 2026, a frozen, versioned ridge model with honest 80% intervals joins the weekly locks under its own `model_version`. Its live calls are graded by the rules published in Phase 1, and its record against the baseline is published whichever wins. If the model is not ready in time, baseline-only official calls are the accepted fallback.
 **Mode:** mvp
 **Depends on**: Phase 3

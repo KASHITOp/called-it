@@ -5,7 +5,7 @@
 - when each cron fires, computed against the REAL earliest plausible reveals from
   ``config/universe.toml`` and the fiscal calendar (never hard-coded), so a trigger can never fall
   less than 48 hours before a reveal (T-02-37);
-- how the caller talks to lock.yml: the interface, the double gate, the year guard, no concurrency
+- how the caller talks to lock.yml: the interface, the double gate, the fire window, no concurrency
   key in a caller (T-02-38), no inherited secrets (T-02-40);
 - that every production caller hard-codes ``mode: live`` (D-19 guardrail 2, T-02-62).
 
@@ -48,7 +48,16 @@ FILE_NAMES = sorted(p.name for p in WORKFLOWS.glob("final-lock-*.yml"))
 # How far ahead of the earliest plausible reveal each trigger must fall (hours). The hard floor is
 # 48; the rest is a margin for GitHub's cron lateness (5 to 60 minutes, sometimes more).
 HARD_FLOOR_HOURS = 48
-MIN_LEAD_HOURS = {"final-lock-a.yml": 70, "final-lock-b.yml": 52}
+MIN_LEAD_HOURS = {"final-lock-a.yml": 136, "final-lock-b.yml": 94}
+
+# The worst scheduler delay observed on this repository (watchdog.yml run 49684852377: cron due
+# Tue 15 Dec 04:23 UTC, run created Wed 16 Dec 00:35 UTC; docs/OPERATIONS.md). Every trigger must
+# still leave at least REQUIRED_MARGIN before its 48h deadline if it starts that late.
+OBSERVED_MAX_DELAY = timedelta(hours=20, minutes=12)
+REQUIRED_MARGIN = timedelta(hours=24)
+
+# The plan job proceeds only inside [FIRE, FIRE + FIRE_WINDOW]; lock.yml's Guard is the hard stop.
+FIRE_WINDOW = timedelta(hours=72)
 
 # The 48h deadlines, as written in CONTEXT D-05 (a cross-check on the computed values).
 CONTEXT_DEADLINES = {
@@ -74,13 +83,18 @@ def _crons(name: str) -> list[str]:
     return re.findall(r'(?m)^    - cron: "([^"]+)"$', _code(_text(name)))
 
 
-_CASE_ARM = re.compile(r'(?m)^ +"([^"]+)"\) TICKER=([A-Z0-9]+); YEAR=([0-9]{4}) ;;$')
+_CASE_ARM = re.compile(
+    r'(?m)^ +"([^"]+)"\) TICKER=([A-Z0-9]+); FIRE=([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00Z) ;;$'
+)
 
 
-def _case_table(name: str) -> dict[str, tuple[str, int]]:
-    """``{cron: (ticker, year)}`` from the plan job's case statement."""
+def _case_table(name: str) -> dict[str, tuple[str, datetime]]:
+    """``{cron: (ticker, intended fire instant)}`` from the plan job's case statement."""
     arms = _CASE_ARM.findall(_code(_text(name)))
-    table = {cron: (ticker, int(year)) for cron, ticker, year in arms}
+    table = {
+        cron: (ticker, datetime.strptime(fire, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC))
+        for cron, ticker, fire in arms
+    }
     assert len(table) == len(arms), "a cron appears twice in the case table"
     return table
 
@@ -208,19 +222,20 @@ def test_each_file_names_every_enabled_company_exactly_once_with_fixed_crons(nam
     assert "schedule:" in _code(_text(name))
 
 
-# --- Test 3: year guard ------------------------------------------------------------------------
+# --- Test 3: fire window -----------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("name", FILE_NAMES)
-def test_year_guard_matches_each_cron_month_and_the_script_compares_the_utc_year(
+def test_each_case_arm_names_the_instant_its_cron_fires_and_the_script_uses_a_72h_window(
     name: str,
 ) -> None:
-    for cron, (_, year) in _case_table(name).items():
-        month = int(_CRON_FIELDS.fullmatch(cron).group(4))  # type: ignore[union-attr]
-        assert year == (2026 if month == 12 else 2027), (cron, year)
+    for cron, (_, fire) in _case_table(name).items():
+        assert fire == _fire_instant(cron), (cron, fire)
     script = _plan_script(_text(name))
-    assert 'this_year="$(date -u +%Y)"' in script
-    assert '"$this_year" != "$YEAR"' in script
+    assert 'fire_s="$(date -u -d "$FIRE" +%s)"' in script
+    assert 'now_s="$(date -u +%s)"' in script
+    assert '[ "$now_s" -lt "$fire_s" ] || [ "$now_s" -gt "$((fire_s + 72 * 3600))" ]' in script
+    assert "this_year" not in script and "YEAR" not in script, "no bare year comparison"
 
 
 # --- Test 4: the interface with lock.yml -------------------------------------------------------
@@ -410,8 +425,11 @@ def test_composition_dispatch_path_is_always_live_and_passes_confirmation_throug
 _BASH = _working_bash()
 
 
+_DEFAULT_NOW = datetime(2026, 12, 26, 0, 0, tzinfo=UTC)
+
+
 def _run_plan(
-    name: str, tmp_path: Path, env: dict[str, str], year: str = "2026"
+    name: str, tmp_path: Path, env: dict[str, str], now: datetime = _DEFAULT_NOW
 ) -> tuple[subprocess.CompletedProcess[str], dict[str, str]]:
     if _BASH is None:
         if os.environ.get("CI"):
@@ -420,7 +438,16 @@ def _run_plan(
     stub_dir = tmp_path / "bin"
     stub_dir.mkdir(exist_ok=True)
     stub = stub_dir / "date"
-    stub.write_text(f"#!/bin/sh\necho {year}\n", encoding="utf-8", newline="\n")
+    # `date -u +%s` answers the frozen "now"; every other call (the FIRE parse) is the real date.
+    now_s = int(now.timestamp())
+    stub.write_text(
+        "#!/bin/sh\n"
+        f'if [ "$*" = "-u +%s" ]; then echo {now_s}; exit 0; fi\n'
+        'for real in /usr/bin/date /bin/date; do [ -x "$real" ] && exec "$real" "$@"; done\n'
+        "exit 127\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     stub.chmod(0o755)
     output = tmp_path / "github_output"
     output.write_text("", encoding="utf-8")
@@ -448,32 +475,63 @@ def _run_plan(
     return result, written
 
 
-@pytest.mark.parametrize("name", FILE_NAMES)
-def test_plan_script_maps_each_cron_to_its_company_in_its_year_when_enabled(
-    name: str, tmp_path: Path
-) -> None:
-    for cron, (ticker, year) in _case_table(name).items():
-        env = {"EVENT": "schedule", "CRON": cron, "LOCKS_ENABLED": "true"}
-        result, out = _run_plan(name, tmp_path, env, year=str(year))
-        assert result.returncode == 0, (cron, result.stdout, result.stderr)
-        assert out == {"proceed": "true", "ticker": ticker}, (cron, out)
+_ON = {"EVENT": "schedule", "LOCKS_ENABLED": "true"}
+_PROCEEDS = (
+    timedelta(0),
+    timedelta(minutes=13),
+    timedelta(hours=20),
+    timedelta(hours=36),
+    timedelta(hours=71),
+    FIRE_WINDOW,  # the window is inclusive at both ends
+)
+_SKIPS = (
+    -timedelta(seconds=1),
+    FIRE_WINDOW + timedelta(seconds=1),
+    timedelta(hours=73),
+    timedelta(days=365),  # the same fixed-date cron, one year later
+    timedelta(days=366),
+)
 
 
 @pytest.mark.parametrize("name", FILE_NAMES)
-def test_plan_script_skips_cleanly_in_the_wrong_year_or_without_the_switch(
-    name: str, tmp_path: Path
+@pytest.mark.parametrize("delay", _PROCEEDS, ids=str)
+def test_plan_script_proceeds_when_started_up_to_72h_after_its_fire_instant(
+    name: str, delay: timedelta, tmp_path: Path
 ) -> None:
-    for cron, (_, year) in _case_table(name).items():
-        wrong = _run_plan(
-            name,
-            tmp_path,
-            {"EVENT": "schedule", "CRON": cron, "LOCKS_ENABLED": "true"},
-            year=str(year + 1),
-        )
-        assert wrong[0].returncode == 0 and wrong[1] == {"proceed": "false", "ticker": ""}
+    for cron, (ticker, fire) in _case_table(name).items():
+        result, out = _run_plan(name, tmp_path, {**_ON, "CRON": cron}, now=fire + delay)
+        assert result.returncode == 0, (cron, delay, result.stdout, result.stderr)
+        assert out == {"proceed": "true", "ticker": ticker}, (cron, delay, out, result.stdout)
+
+
+@pytest.mark.parametrize("name", FILE_NAMES)
+@pytest.mark.parametrize("delay", _SKIPS, ids=str)
+def test_plan_script_skips_cleanly_outside_the_window(
+    name: str, delay: timedelta, tmp_path: Path
+) -> None:
+    for cron, (_, fire) in _case_table(name).items():
+        result, out = _run_plan(name, tmp_path, {**_ON, "CRON": cron}, now=fire + delay)
+        assert result.returncode == 0, (cron, delay, result.stderr)
+        assert out == {"proceed": "false", "ticker": ""}, (cron, delay, out)
+        assert "clean skip" in result.stdout
+
+
+def test_eternal_trigger_a_started_after_new_year_still_locks(tmp_path: Path) -> None:
+    """The 15 Dec diagnosis: 31 Dec 23:47 UTC started at 1 Jan 00:13 UTC must not skip."""
+    started = datetime(2027, 1, 1, 0, 13, tzinfo=UTC)
+    result, out = _run_plan(
+        "final-lock-a.yml", tmp_path, {**_ON, "CRON": "47 23 31 12 *"}, now=started
+    )
+    assert result.returncode == 0, result.stderr
+    assert out == {"proceed": "true", "ticker": "ETERNAL"}, (out, result.stdout)
+
+
+@pytest.mark.parametrize("name", FILE_NAMES)
+def test_plan_script_skips_cleanly_without_the_switch(name: str, tmp_path: Path) -> None:
+    for cron, (_, fire) in _case_table(name).items():
         for switch in ("", "false", "TRUE", "1", "yes"):
             env = {"EVENT": "schedule", "CRON": cron, "LOCKS_ENABLED": switch}
-            result, out = _run_plan(name, tmp_path, env, year=str(year))
+            result, out = _run_plan(name, tmp_path, env, now=fire)
             assert result.returncode == 0, (cron, switch)
             assert out == {"proceed": "false", "ticker": ""}, (cron, switch, out)
 
@@ -598,3 +656,38 @@ def test_the_latest_trigger_of_each_company_is_at_or_before_its_48h_deadline() -
         print(
             f"{ticker}: latest trigger {latest:%Y-%m-%d %H:%M}Z, deadline {deadline:%Y-%m-%d %H:%M}Z"
         )
+
+
+def test_every_trigger_survives_the_worst_observed_delay_with_24h_to_spare() -> None:
+    reveals = _earliest_reveals()
+    for name in EXPECTED_FILES:
+        for ticker, fired in _triggers(name).items():
+            deadline = reveals[ticker] - timedelta(hours=HARD_FLOOR_HOURS)
+            spare = deadline - (fired + OBSERVED_MAX_DELAY)
+            print(
+                f"{name} {ticker}: fires {fired:%Y-%m-%d %H:%M}Z, spare after worst delay {spare}"
+            )
+            assert spare >= REQUIRED_MARGIN, (name, ticker, spare)
+
+
+def test_a_missing_final_lock_is_alerted_well_before_each_48h_deadline() -> None:
+    """The first watchdog run inside the final_missing window, started as late as the worst delay
+    observed, still reports before the 48h deadline with REQUIRED_MARGIN to spare."""
+    from nowcaster.watchdog import FINAL_ALERT_BEFORE, FINAL_DEADLINE_BEFORE
+
+    watchdog_text = (WORKFLOWS / "watchdog.yml").read_text(encoding="utf-8")
+    assert re.search(r'(?m)^    - cron: "23 4 \* \* \*"$', watchdog_text)
+    reveals = _earliest_reveals()
+    for ticker, reveal in sorted(reveals.items()):
+        opens = reveal - FINAL_ALERT_BEFORE
+        deadline = reveal - FINAL_DEADLINE_BEFORE
+        first = opens.replace(hour=4, minute=23, second=0, microsecond=0)
+        if first < opens:
+            first += timedelta(days=1)
+        late = first + OBSERVED_MAX_DELAY
+        print(
+            f"{ticker}: window opens {opens:%d %b %H:%M}Z, first watchdog {first:%d %b %H:%M}Z, "
+            f"worst start {late:%d %b %H:%M}Z, deadline {deadline:%d %b %H:%M}Z, "
+            f"spare {deadline - late}"
+        )
+        assert deadline - late >= REQUIRED_MARGIN, (ticker, deadline - late)

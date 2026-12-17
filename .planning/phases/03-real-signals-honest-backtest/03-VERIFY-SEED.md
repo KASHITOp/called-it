@@ -72,7 +72,7 @@ Dates to look at twice:
 
 ## Eternal quarters not collected
 
-Q4FY22 and Q1FY23 (needed for the full 10 extra Eternal quarters) are listed in `.planning/BLOCKERS.md` B-06.
+Q4FY22 and Q1FY23 (needed for the full 10 extra Eternal quarters) are listed in `.planning/BLOCKERS.md` B-07.
 
 ## Next step
 

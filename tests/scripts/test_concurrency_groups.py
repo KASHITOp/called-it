@@ -1,10 +1,12 @@
 """The concurrency group inventory of the whole repository (T-02-45, user condition b).
 
-Three queues exist for the workflows that write or watch the record, each declared exactly once:
+Four queues exist, each declared exactly once: three for the workflows that write or watch the record,
+and one for the public paper, which only reads it:
 
 - ``ledger``: lock.yml's ``lock`` job (every lock, weekly or final, in order, ``queue: max``);
 - ``ledger-proofs``: watchdog.yml's ``upgrade`` job (the proof upgrade, never the lock queue);
-- ``collect``: collect.yml (the daily forward collection).
+- ``collect``: collect.yml (the daily forward collection);
+- ``pages``: site.yml (the public paper's Pages deploy; it reads the record and writes nothing).
 
 A caller (final-lock-a.yml, final-lock-b.yml) declares none, because a caller and a callee that
 share a group deadlock. No group may cancel a run in progress: a cancelled lock or collection is
@@ -27,6 +29,7 @@ EXPECTED_GROUPS = {
     "ledger": ("lock.yml", "lock"),
     "ledger-proofs": ("watchdog.yml", "upgrade"),
     "collect": ("collect.yml", None),  # workflow level
+    "pages": ("site.yml", None),  # workflow level, Phase 4 (the public paper)
 }
 CALLERS = ("final-lock-a.yml", "final-lock-b.yml")
 
@@ -63,7 +66,7 @@ def _declarations() -> list[tuple[str, str, str | None, str]]:
     return found
 
 
-def test_the_inventory_is_exactly_ledger_ledger_proofs_and_collect() -> None:
+def test_the_inventory_is_exactly_ledger_ledger_proofs_collect_and_pages() -> None:
     declarations = [d for d in _declarations() if not _is_ci(d[0], d[1])]
     inventory = {group: (name, job) for name, group, job, _ in declarations}
     assert len(declarations) == len(inventory), "a group is declared twice"
@@ -83,7 +86,7 @@ def test_no_caller_and_no_other_job_declares_a_group() -> None:
         assert "concurrency" not in files[name], name
         assert not re.search(r"(?m)^\s*group:", files[name]), name
     owners = {name for name, group, _, _ in _declarations() if not _is_ci(name, group)}
-    assert owners == {"lock.yml", "watchdog.yml", "collect.yml"}
+    assert owners == {"lock.yml", "watchdog.yml", "collect.yml", "site.yml"}
     assert "concurrency" not in _jobs_text("watchdog.yml", "check")
     assert "concurrency" not in _jobs_text("final-lock-a.yml", "plan")
     assert "concurrency" not in _jobs_text("final-lock-b.yml", "plan")

@@ -170,9 +170,9 @@ def healthy_callers() -> dict[str, str | None]:
 
 
 def healthy_listing() -> dict[str, str | None]:
-    """The two production callers plus four workflows that never call lock.yml."""
+    """The two production callers plus five workflows that never call lock.yml (site.yml: Phase 4)."""
     files: dict[str, str | None] = dict(healthy_callers())
-    for name in ("lock.yml", "watchdog.yml", "collect.yml", "ci-postgres.yml"):
+    for name in ("lock.yml", "watchdog.yml", "collect.yml", "ci-postgres.yml", "site.yml"):
         files[name] = PLAIN_WORKFLOW
     return files
 
@@ -475,9 +475,28 @@ def test_weekly_window_boundaries() -> None:
         return codes(evaluate(make_input(ledger=ledger)))
 
     assert alerts_for(TUESDAY) == []  # the window opens at Tuesday 06:00 inclusive
-    assert alerts_for(TUESDAY + WEEKLY_WINDOW) == []  # and closes 20h later, inclusive
+    assert alerts_for(TUESDAY + WEEKLY_WINDOW) == []  # and closes 36h later, inclusive
     assert alerts_for(TUESDAY - timedelta(seconds=1)) == ["weekly_missing"]
     assert alerts_for(TUESDAY + WEEKLY_WINDOW + timedelta(seconds=1)) == ["weekly_missing"]
+
+
+def test_weekly_window_is_36h_and_counts_the_late_runs_seen_on_github() -> None:
+    assert timedelta(hours=36) == WEEKLY_WINDOW
+
+    def alerts_for(record_at: datetime) -> list[str]:
+        ledger = (
+            RULES,
+            prediction(1, "DMART", record_at),
+            prediction(2, "ETERNAL", record_at),
+            prediction(3, "TITAN", record_at),
+        )
+        return codes(evaluate(make_input(ledger=ledger)))
+
+    # 15 Dec 2026: the weekly lock was locked 19h42m43s after Tuesday 06:00 (run 49695071336)
+    assert alerts_for(TUESDAY + timedelta(hours=19, minutes=42, seconds=43)) == []
+    # the worst delay seen on this repository (watchdog run 49684852377), and well past the old 20h
+    assert alerts_for(TUESDAY + timedelta(hours=20, minutes=12)) == []
+    assert alerts_for(TUESDAY + timedelta(hours=30)) == []
 
 
 def test_a_tuesday_is_due_exactly_three_hours_after_0600() -> None:
@@ -582,16 +601,16 @@ def _final_input(hours_before: float, ledger=None, **over: Any) -> WatchdogInput
     return make_input(ledger=ledger or (RULES,), now=now, weekly_from=None, **over)
 
 
-def test_a_final_lock_is_not_yet_expected_70_hours_before_the_reveal() -> None:
-    ev = evaluate(_final_input(70))
+def test_a_final_lock_is_not_yet_expected_113_hours_before_the_reveal() -> None:
+    ev = evaluate(_final_input(113))
     assert [c for c in codes(ev) if c.startswith("final")] == []
 
 
-def test_final_missing_from_66_hours_with_the_hours_left_to_the_deadline() -> None:
-    ev = evaluate(_final_input(65))
+def test_final_missing_from_112_hours_with_the_hours_left_to_the_deadline() -> None:
+    ev = evaluate(_final_input(111))
     (alert,) = of(ev, "final_missing")
     assert alert.subject == "DMART"
-    assert "17 hours remain" in alert.message
+    assert "63 hours remain" in alert.message
     assert of(ev, "final_missing_overdue") == []
 
 
@@ -830,6 +849,16 @@ def test_a_workflow_that_is_not_active_names_the_file_and_the_state() -> None:
     assert "disabled_inactivity" in alert.message
 
 
+def test_a_disabled_site_workflow_is_reported_like_any_other_workflow() -> None:
+    # The rule covers site.yml whenever its state is supplied; watchdog.yml's state filter feeds it
+    # (B-06, closed; tests/scripts/test_watchdog_lock_callers.py pins the wiring).
+    states = {**active_states(), "site.yml": "disabled_manually"}
+    ev = evaluate(make_input(workflow_states=states))
+    (alert,) = of(ev, "workflow_not_active")
+    assert alert.subject == "site.yml"
+    assert not of(ev, "lock_caller_disabled")
+
+
 def test_a_disabled_production_caller_yields_exactly_one_finding() -> None:
     states = {**active_states(), "final-lock-a.yml": "disabled_manually"}
     ev = evaluate(make_input(workflow_states=states))
@@ -911,7 +940,12 @@ def test_a_persisting_problem_keeps_its_fingerprint_while_its_hour_count_changes
 
     first = REVEALS["DMART"] - timedelta(hours=60)
     day_one, later = at(first), at(first + timedelta(hours=5))
-    assert sorted(f.code for f in day_one.alerts) == ["final_missing", "weekly_from_unset"]
+    # TITAN's reveal is a day later, so at this instant it is inside its own 112h window too
+    assert sorted((f.code, f.subject) for f in day_one.alerts if f.code.startswith("final")) == [
+        ("final_missing", "DMART"),
+        ("final_missing", "TITAN"),
+    ]
+    assert sorted({f.code for f in day_one.alerts}) == ["final_missing", "weekly_from_unset"]
     assert [f.message for f in later.alerts] != [f.message for f in day_one.alerts]
     assert day_one.fingerprint == later.fingerprint
     overdue = at(first + timedelta(hours=13))  # past the 48 hour deadline: a stronger code

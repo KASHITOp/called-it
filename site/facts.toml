@@ -1,0 +1,31 @@
+# Facts the paper prints that do not live in the ledger. Each one names its source and the
+# instant it was observed, so the provenance test can trace every number on the site.
+# Only add a fact you checked yourself; never estimate.
+
+[[facts]]
+id = "missed_weekly_2026_12_08"
+src = "GitHub Actions run 48117639822 (workflow lock, event schedule, conclusion skipped)"
+url = "https://github.com/KASHITOp/called-it/actions/runs/48117639822"
+ts = "2026-12-08T17:23:13Z"
+due = "8 Dec 2026"
+
+[[facts]]
+id = "locks_enabled"
+src = "Repository variable LOCKS_ENABLED=true (gh variable list, updated at)"
+url = "https://github.com/KASHITOp/called-it/blob/main/docs/GO-LIVE-CHECKLIST.md"
+ts = "2026-12-14T19:34:28Z"
+when = "14 Dec 2026, 19:34 UTC"
+
+[[facts]]
+id = "first_final_lock"
+src = "docs/OPERATIONS.md, table Every scheduled lock firing (final-lock-a DMART)"
+url = "https://github.com/KASHITOp/called-it/blob/main/docs/OPERATIONS.md"
+ts = "2026-12-14T01:07:33Z"
+when = "Fri 25 Dec 2026, 23:47 UTC"
+
+[[facts]]
+id = "weekly_schedule"
+src = ".github/workflows/lock.yml, cron 0 6 * * 2"
+url = "https://github.com/KASHITOp/called-it/blob/main/.github/workflows/lock.yml"
+ts = "2026-12-14T01:07:33Z"
+when = "Tuesdays, 06:00 UTC (11:30 IST)"

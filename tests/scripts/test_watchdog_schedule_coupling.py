@@ -1,16 +1,18 @@
 """The watchdog's daily instant against the final-lock schedule (D-05, D-06, OPS-02).
 
-The watchdog runs once a day at ``WATCHDOG_CRON``. Its final-lock rule alerts from 66 hours before
-a company's earliest plausible reveal when no final lock exists. Three timing facts must hold for
-every company, computed from the REAL reveals in ``config/universe.toml`` and the REAL crons in
-``final-lock-a.yml`` and ``final-lock-b.yml`` (never from hard-coded dates):
+The watchdog runs once a day at ``WATCHDOG_CRON``. Its final-lock rule alerts from
+``FINAL_ALERT_BEFORE`` (112 hours) before a company's earliest plausible reveal when no final lock
+exists. GitHub has started scheduled runs on this repository up to 18h38m late, so the timing facts
+below allow for that delay. They must hold for every company, computed from the REAL reveals in
+``config/universe.toml`` and the REAL crons in ``final-lock-a.yml`` and ``final-lock-b.yml`` (never
+from hard-coded dates):
 
-1. Trigger A fires at least 3 hours BEFORE the 66h alert starts, so a healthy run of A is never
-   reported as missing because GitHub started the cron late.
-2. The first daily watchdog run after trigger A comes at least 6 hours BEFORE trigger B, so a
-   person who reads the alert can dispatch B early (or fix the cause) in time.
-3. Trigger B fires at least 4 hours BEFORE the 48h deadline, so the alert from a missed A still
-   leaves B a real chance, and a missed B is still seen while a manual lock can meet the deadline.
+1. Trigger A fires at least the worst observed delay plus 3 hours BEFORE the alert starts, so a
+   healthy run of A that GitHub started late is never reported as missing.
+2. The first daily watchdog run inside the alert window comes at least 6 hours BEFORE trigger B,
+   so a person who reads the alert about a missed A can dispatch B early (or fix the cause).
+3. Trigger B fires at least 4 hours BEFORE the 48h deadline (the schedule test separately requires
+   24h of margin over the worst observed delay).
 
 The daily instant also stays clear of the 02:00 UTC collection and the Tuesday 06:00 UTC lock.
 """
@@ -23,13 +25,17 @@ from datetime import UTC, datetime, time, timedelta
 import pytest
 from nowcaster.watchdog import FINAL_ALERT_BEFORE, FINAL_DEADLINE_BEFORE
 
-from tests.scripts.test_final_lock_schedule import _earliest_reveals, _triggers
+from tests.scripts.test_final_lock_schedule import (
+    OBSERVED_MAX_DELAY,
+    _earliest_reveals,
+    _triggers,
+)
 
 WATCHDOG_CRON = "23 4 * * *"
 COLLECT_HOUR_UTC = 2  # collect.yml: daily at 02:00 UTC
 WEEKLY_LOCK_HOUR_UTC = 6  # lock.yml: Tuesday 06:00 UTC
 
-ALERT_MARGIN = timedelta(hours=3)  # trigger A to the start of the 66h alert
+ALERT_MARGIN = OBSERVED_MAX_DELAY + timedelta(hours=3)  # trigger A to the start of the alert
 A_TO_B_MARGIN = timedelta(hours=6)  # first watchdog run after A to trigger B
 DEADLINE_MARGIN = timedelta(hours=4)  # trigger B to the 48h deadline
 CLEAR_OF_COLLECT = timedelta(hours=2)
@@ -55,7 +61,7 @@ def test_both_triggers_name_the_same_companies() -> None:
 
 
 @pytest.mark.parametrize("ticker", TICKERS)
-def test_trigger_a_leaves_at_least_three_hours_before_the_66h_alert(ticker: str) -> None:
+def test_trigger_a_leaves_the_worst_delay_plus_three_hours_before_the_alert(ticker: str) -> None:
     reveal = _earliest_reveals()[ticker]
     a = _triggers("final-lock-a.yml")[ticker]
     lead = reveal - a
@@ -64,27 +70,29 @@ def test_trigger_a_leaves_at_least_three_hours_before_the_66h_alert(ticker: str)
 
 
 @pytest.mark.parametrize("ticker", TICKERS)
-def test_the_first_daily_run_after_trigger_a_comes_six_hours_before_trigger_b(
+def test_the_first_daily_run_inside_the_alert_comes_six_hours_before_trigger_b(
     ticker: str,
 ) -> None:
+    reveal = _earliest_reveals()[ticker]
     a = _triggers("final-lock-a.yml")[ticker]
     b = _triggers("final-lock-b.yml")[ticker]
-    run = first_run_after(a)
-    print(f"{ticker}: A {a.isoformat()} first run {run.isoformat()} B {b.isoformat()}")
-    assert a < run
+    run = first_run_after(reveal - FINAL_ALERT_BEFORE - timedelta(seconds=1))
+    print(f"{ticker}: A {a.isoformat()} first alerting run {run.isoformat()} B {b.isoformat()}")
+    assert reveal - run <= FINAL_ALERT_BEFORE
+    assert a + OBSERVED_MAX_DELAY < run, "the alerting run must come after A even if A ran late"
     assert b - run >= A_TO_B_MARGIN, (ticker, b - run)
 
 
 @pytest.mark.parametrize("ticker", TICKERS)
-def test_the_first_daily_run_after_trigger_a_already_sees_a_missing_final_lock(
+def test_no_daily_run_before_the_alert_window_flags_a_late_but_healthy_trigger_a(
     ticker: str,
 ) -> None:
     reveal = _earliest_reveals()[ticker]
     a = _triggers("final-lock-a.yml")[ticker]
     run = first_run_after(a)
-    assert reveal - run <= FINAL_ALERT_BEFORE, (
-        "the first run after A would be earlier than the 66h alert and would not see a miss"
-    )
+    while run <= a + OBSERVED_MAX_DELAY:
+        assert reveal - run > FINAL_ALERT_BEFORE, (ticker, run)
+        run += timedelta(days=1)
 
 
 @pytest.mark.parametrize("ticker", TICKERS)
