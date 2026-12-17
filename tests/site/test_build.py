@@ -20,6 +20,8 @@ EXPECTED_PAGES = {
     "corrections.html",
     "grading.html",
     "backtest.html",
+    "what-is-this.html",
+    "about.html",
     "desk-dmart.html",
     "desk-titan.html",
     "desk-eternal.html",

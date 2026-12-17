@@ -82,11 +82,18 @@ class ProvenanceChecker(HTMLParser):
         self.violations: list[str] = []
         self.bad_attrs: list[str] = []
         self.literal_misuse: list[str] = []
+        self.illustrative_misplaced: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list) -> None:
         a = dict(attrs)
         if "data-literal" in a and tag not in LITERAL_TAGS:
             self.literal_misuse.append(tag)
+        if a.get("data-illustrative") == "true" and not any(
+            "data-example-card" in x for _, x in self.stack
+        ):
+            self.illustrative_misplaced.append(
+                f"<{tag} data-illustrative> outside the EXAMPLE card"
+            )
         if "data-src" in a or "data-ts" in a:
             src, ts = a.get("data-src") or "", a.get("data-ts") or ""
             if not src.startswith(SOURCE_PREFIXES) or not TS_RE.match(ts):
@@ -111,8 +118,12 @@ class ProvenanceChecker(HTMLParser):
         tags = [t for t, _ in self.stack]
         if "script" in tags or "style" in tags:
             return
+        in_card = any("data-example-card" in a for _, a in self.stack)
         for tag, a in self.stack:
             if "data-src" in a and "data-ts" in a:
+                return
+            # Made-up figures are allowed only when marked AND inside the EXAMPLE card.
+            if a.get("data-illustrative") == "true" and in_card:
                 return
             if "data-literal" in a and tag in LITERAL_TAGS:
                 return

@@ -381,6 +381,7 @@ def grades(inp: Inputs) -> list[Grade]:
 
 NAV = [
     ("index.html", "Front page"),
+    ("what-is-this.html", "What is this?"),
     ("ledger.html", "The Ledger"),
     ("verify.html", "Verify it yourself"),
     ("rules.html", "The Rules"),
@@ -390,7 +391,10 @@ NAV = [
     ("grading.html", "Grading"),
     ("backtest.html", "Backtest"),
     ("corrections.html", "Corrections"),
+    ("about.html", "About"),
 ]
+
+SITE_URL = "https://kashitop.github.io/called-it/"
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
@@ -433,6 +437,7 @@ def page(
 <p class="motto">We print the revenue before the company does, then we grade ourselves in public.</p>
 <nav aria-label="Sections"><ul class="nav">{nav}</ul></nav>
 </header>
+<p class="strap">New here? <a href="what-is-this.html">What is this &#8594;</a></p>
 <main id="main">
 {body}
 </main>
@@ -1184,6 +1189,223 @@ def build_grading(inp: Inputs) -> str:
     )
 
 
+# --- explainer pages -----------------------------------------------------------------------
+
+# The two outcomes in the worked example are made up on purpose. They are printed only inside the
+# EXAMPLE card, marked data-illustrative="true", and the tests refuse them anywhere else.
+EXAMPLE_ACTUALS = (Decimal(21500), Decimal(22000))
+AUTHOR = "Kartavyaa Patel"
+GITHUB_URL = "https://github.com/KASHITOp"
+LINKEDIN_URL = "https://www.linkedin.com/in/kartavyaapatel"
+DAILY_SMILE_URL = "https://kashitop.github.io/nifty-vol-surface/"
+SPANS = {
+    1: ("April", "June", -1),
+    2: ("July", "September", -1),
+    3: ("October", "December", -1),
+    4: ("January", "March", 0),
+}
+
+
+def quarter_span(value: str) -> str:
+    """Q3FY27 -> October-December 2026 (an Indian fiscal year runs April to March)."""
+    m = re.fullmatch(r"Q([1-4])FY(\d\d)", value)
+    if not m:
+        return value
+    first, last, shift = SPANS[int(m.group(1))]
+    return f"{first}–{last} {2000 + int(m.group(2)) + shift}"
+
+
+def pct1(value: Decimal) -> str:
+    return f"{(value * 100).quantize(Decimal('0.1'), rounding=ROUND_HALF_EVEN)}%"
+
+
+def example_card(inp: Inputs) -> str:
+    calls = [r for r in locks_for(inp, "DMART") if r.kind == "prediction"]
+    if not calls:
+        return ""
+    rec = calls[-1]
+    d, src = rec.data, rec.src
+    called = Decimal(d["point_inr_cr"])
+    cases = []
+    for actual in EXAMPLE_ACTUALS:
+        off = abs(called - actual) / actual
+        word = "CALLED IT" if off <= CALLED_BAND else "MISSED"
+        cls = "called" if word == "CALLED IT" else "missed"
+        cases.append(
+            f'<li data-illustrative="true">If DMart reports &#8377;{inr(actual).removesuffix(".00")} crore, '
+            f'we were off by {pct1(off)}: <strong class="word word--{cls}">{word}.</strong></li>'
+        )
+    return f"""<section class="example" data-example-card aria-labelledby="example-h">
+<p class="stamp stamp--pending stamp--inline">Example</p>
+<h3 id="example-h">A real call, and two pretend results</h3>
+<p>On {n(fmt_day(d["locked_at"]), src)} we said {esc(company_name(inp, "DMART"))} (DMart) would report &#8377;{n(inr(d["point_inr_cr"]), src)} crore for {n(quarter_span(d["fiscal_quarter"]), src)}. That is ledger {n(f"seq {rec.seq}", src)}, locked at {n(fmt_utc(d["locked_at"]), src)}.</p>
+<p class="example__pretend">The call is real. What DMart reports is not known yet, so here are two <em>made-up</em> outcomes to show how the grading works:</p>
+<ul class="example__cases">{"".join(cases)}</ul>
+</section>"""
+
+
+def latest_bitcoin_proof(inp: Inputs) -> tuple[Proof, Src] | None:
+    found = [p for _, p in sorted(inp.proofs.items()) if p.heights]
+    if not found:
+        return None
+    proof = found[-1]
+    src = Src(
+        f"ledger/proofs/{proof.name} (Bitcoin attestation read from the proof file)",
+        inp.records[proof.seq].ts,
+        sha256(proof.blob),
+    )
+    return proof, src
+
+
+def build_what_is_this(inp: Inputs) -> str:
+    rules = rules_record(inp)
+    rsrc = inp.file_src("PREREGISTRATION.md", rules.ts, "#9-grading")
+    head, prev = inp.records[-1], inp.records[-2]
+    bt, bsrc = inp.backtest, bt_src(inp)
+    totals = bt["totals"]
+    when = {k: f["when"] for k, f in inp.facts.items() if "when" in f}
+    weekly, first_final = inp.fact("weekly_schedule"), inp.fact("first_final_lock")
+    collect, watch = inp.fact("collect_daily"), inp.fact("watchdog_daily")
+    proof = latest_bitcoin_proof(inp)
+    if proof:
+        p, psrc = proof
+        stamp_line = f"""<p>The newest proof covers the ledger through {n(f"seq {p.seq}", psrc)} and is anchored in Bitcoin block {n(f"{p.heights[0]:,}", psrc)}. <a href="ledger/proofs/{p.name}">The proof file</a>, readable by anyone.</p>"""
+    else:
+        stamp_line = "<p>No proof has reached a Bitcoin block yet. The calendars are still waiting for one, and we say so rather than pretend.</p>"
+    gs = grades(inp)
+    gsrc = inp.file_src("data/actuals/actuals.csv", head.ts)
+    body = f"""<section class="page-head">
+<h1 class="lead-h">We guess the number before the company tells us. Then we check.</h1>
+</section>
+<div class="prose">
+<section aria-labelledby="idea-h">
+<h2 id="idea-h">The idea, in one breath</h2>
+<p>Every three months, big listed companies announce how much they sold: their revenue. Before they do, this paper writes down a guess, seals it so nobody (including us) can change it, and waits. When the real number comes out, we check. Within {n("3%", rsrc)} of the real number = <strong class="word word--called">CALLED IT.</strong> Anything else = <strong class="word word--missed">MISSED.</strong> Both are printed in the same type size.</p>
+</section>
+<section aria-labelledby="worked-h">
+<h2 id="worked-h">A worked example</h2>
+{example_card(inp)}
+<p class="tagline">That&#8217;s the whole game. The hard part is proving we didn&#8217;t cheat.</p>
+</section>
+</div>
+<section aria-labelledby="cheat-h">
+<h2 id="cheat-h">How do you know we didn&#8217;t cheat?</h2>
+<div class="proofcards">
+<article class="proofcard">
+<h3>Written in pen.</h3>
+<p>Every guess goes into a ledger that can only grow. Each line carries a fingerprint (a SHA-256 hash) of the line before it, so changing any old guess, even one digit, breaks every fingerprint after it.</p>
+<p class="proofcard__ex">Right now: record {n(f"seq {prev.seq}", prev.src)} ends in <span class="hash">{n(prev.hash[:12], prev.src)}</span>, and record {n(f"seq {head.seq}", head.src)} opens by quoting <span class="hash">{n(head.data["prev_hash"][:12], head.src)}</span>.</p>
+</article>
+<article class="proofcard">
+<h3>Postmarked on Bitcoin.</h3>
+<p>Each day&#8217;s ledger fingerprint is stamped into the Bitcoin blockchain via OpenTimestamps, a public notary nobody controls.</p>
+<div class="proofcard__ex">{stamp_line}</div>
+</article>
+<article class="proofcard">
+<h3>No peeking.</h3>
+<p>The forecaster can only see data that was public at the moment of the guess. Every data point carries the time it became public, and tests fail the build if anything from the future leaks in.</p>
+</article>
+</div>
+<p class="verify-link"><a href="verify.html">Don&#8217;t trust us: verify it yourself &#8594;</a></p>
+</section>
+<div class="prose">
+<section aria-labelledby="clever-h">
+<h2 id="clever-h">Is the forecaster clever?</h2>
+<p>Not very, on purpose. It uses a simple rule: take last year&#8217;s same quarter and grow it by the company&#8217;s recent trend. We also built a fancier model. It lost to the simple rule, {n(totals["ridge_v1_hits"], bsrc)} to {n(totals["baseline_hits"], bsrc)}. We printed that too.</p>
+<p class="small">That score counts past quarters called within {n(bt["within_band"], bsrc)}, across {n(totals["folds"], bsrc)} quarters replayed after the fact. It is a backtest, not live results. <a href="backtest.html">The whole backtest, with its working &#8594;</a></p>
+</section>
+<section aria-labelledby="not-h">
+<h2 id="not-h">What this is not</h2>
+<p>Not investment advice. No buy or sell calls, no price targets. It forecasts revenue, not share prices. If a page here ever tells you what to do with your money, it is not ours.</p>
+</section>
+</div>
+<section class="how" aria-labelledby="how-h">
+<h2 id="how-h">How the paper gets made</h2>
+<p class="how__deck">Six stations, one direction. Nothing downstream can reach back and change what an earlier station wrote.</p>
+<div class="press">
+<ol class="line" role="list">
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Collect</h3>
+<p>Every day a collector gathers the signals that only exist on the day: app rankings and ratings, and hiring pages where their rules allow it. Company results, GST collections and search trends come from public files. Every row is stamped with the moment it became public.</p>
+<p class="small">Daily run: {n(when["collect_daily"], collect)}.</p></div></li>
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Rulebook</h3>
+<p>The forecasting rules were written down and fingerprinted before the first guess ({n(fmt_day(rules.ts), rules.src)}, ledger {n(f"seq {rules.seq}", rules.src)}). Changing them needs a new, public rulebook entry. <a href="rules.html">The rules</a>.</p></div></li>
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Forecast</h3>
+<p>Every Tuesday, and again in the final days before results, the forecaster makes a call using only data public at that moment.</p>
+<p class="small">Weekly: {n(when["weekly_schedule"], weekly)}. First final-window lock: {n(when["first_final_lock"], first_final)}.</p></div></li>
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Seal</h3>
+<p>The call is added to the ledger, chained to the one before, and postmarked on Bitcoin.</p>
+<p class="small">The ledger holds {n(len(inp.records), head.src)} records so far. <a href="ledger.html">Every one, in order</a>.</p></div></li>
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Print</h3>
+<p>The paper rebuilds itself from the ledger. It reads, never writes.</p>
+<p class="small">This edition was built from the ledger as of {n(f"seq {head.seq}", head.src)}.</p></div></li>
+<li class="station"><span class="station__no" aria-hidden="true"></span><div class="station__body">
+<h3>Grade</h3>
+<p>When the company reports, actual versus called is printed: <strong class="word word--called">CALLED IT</strong> or <strong class="word word--missed">MISSED.</strong></p>
+<p class="small">Graded so far: {n(len(gs), gsrc)}. <a href="grading.html">The grading page</a>.</p></div></li>
+</ol>
+<aside class="watchdogs" aria-labelledby="dogs-h">
+<h3 id="dogs-h">Watchdogs</h3>
+<p>A daily automated check ({n(when["watchdog_daily"], watch)}) raises an alarm if a guess is missed, a data feed breaks, or the ledger doesn&#8217;t verify. It watches every station, and it cannot edit any of them.</p>
+</aside>
+</div>
+</section>"""
+    return page(
+        inp,
+        "what-is-this.html",
+        "What is this?",
+        "CALLED IT. explained in plain words: we guess a company's revenue before it reports, seal the guess, then check.",
+        body,
+    )
+
+
+def build_about(inp: Inputs) -> str:
+    body = f"""<section class="page-head">
+<h1>Who&#8217;s behind the paper</h1>
+</section>
+<div class="prose">
+<p class="lead-deck">CALLED IT. is designed, built and run by {AUTHOR}, a twenty-year-old from Surat studying business in Bangalore and building toward a career in finance. He started it to answer one question honestly: can you forecast a company&#8217;s sales from public data, and prove you didn&#8217;t fudge it afterwards?</p>
+<p>Also by {AUTHOR}: <a href="{DAILY_SMILE_URL}" rel="noopener noreferrer">The Daily Smile</a>, an evening paper on NIFTY options volatility.</p>
+<section aria-labelledby="contact-h">
+<h2 id="contact-h">Contact</h2>
+<ul>
+<li>GitHub: <a href="{GITHUB_URL}" rel="noopener noreferrer">{GITHUB_URL.removeprefix("https://")}</a></li>
+<li>LinkedIn: <a href="{LINKEDIN_URL}" rel="noopener noreferrer">{LINKEDIN_URL.removeprefix("https://www.")}</a></li>
+</ul>
+</section>
+<section class="box box--credits" aria-labelledby="credits-h">
+<h2 id="credits-h">Credits</h2>
+<ul class="credits">
+<li><strong>Design, code, data and operations:</strong> {AUTHOR}.</li>
+<li><strong>Data:</strong> company results filed on NSE and BSE; GST collection data; public search, app and hiring data. Exact sources per figure are linked on every page.</li>
+<li><strong>Timestamping:</strong> OpenTimestamps, anchored in Bitcoin.</li>
+<li><strong>Runs on:</strong> GitHub Actions and GitHub Pages; database on Supabase (Postgres).</li>
+<li><strong>Built with open source:</strong> Python, pandas, NumPy, scikit-learn, pytest and others listed in <a href="{BLOB_URL}/pyproject.toml">the repository</a>. No fonts are downloaded: the paper asks your device for system serif faces such as Bodoni, Didot, Charter and Georgia, named with their stacks in <a href="{BLOB_URL}/DESIGN.md">DESIGN.md</a>, and falls back to whatever you have. Those faces are licensed to you and your device&#8217;s maker, not to us.</li>
+<li><strong>No company named here endorses this paper.</strong> Not investment advice.</li>
+</ul>
+</section>
+</div>"""
+    return page(
+        inp,
+        "about.html",
+        "About",
+        "Who is behind CALLED IT., and the credits.",
+        body,
+    )
+
+
+def build_sitemap(names: list[str]) -> str:
+    urls = "".join(f"<url><loc>{esc(SITE_URL + name)}</loc></url>\n" for name in sorted(names))
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+    )
+
+
 # --- output --------------------------------------------------------------------------------
 
 
@@ -1210,6 +1432,8 @@ def build(root: Path, out: Path) -> list[str]:
         "corrections.html": build_corrections(inp),
         "grading.html": build_grading(inp),
         "backtest.html": build_backtest(inp),
+        "what-is-this.html": build_what_is_this(inp),
+        "about.html": build_about(inp),
     }
     for company in companies(inp):
         pages[f"desk-{company['ticker'].lower()}.html"] = build_desk(inp, company)
@@ -1232,6 +1456,7 @@ def build(root: Path, out: Path) -> list[str]:
         "snapshots": sorted(inp.snapshots),
     }
     write(out / "verify-manifest.json", json.dumps(manifest, sort_keys=True, indent=1) + "\n")
+    write(out / "sitemap.xml", build_sitemap(sorted(pages)))
     write(out / ".nojekyll", "")
     return sorted(pages)
 

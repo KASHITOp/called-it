@@ -69,6 +69,9 @@ main, section, article, figure, .box { min-width: 0; }
 .nav a { text-decoration: none; }
 .nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; }
 
+.strap { text-align: center; font-size: var(--t-small); margin: calc(-1 * var(--s3)) 0 var(--s4); }
+.strap a { font-weight: 700; }
+
 /* Lead story */
 .lead { display: grid; gap: var(--s4); align-items: center; padding-bottom: var(--s4); border-bottom: var(--rule); margin-bottom: var(--s4); }
 .lead-h { font-size: var(--t-lead); letter-spacing: -0.01em; text-transform: uppercase; }
@@ -181,6 +184,41 @@ figcaption { font-size: var(--t-small); color: var(--ink-soft); }
 /* Footer */
 .colophon { border-top: 4px solid var(--ink); margin-top: var(--s5); padding-top: var(--s3); font-size: var(--t-small); max-width: 80ch; }
 
+/* Explainer pages: what-is-this, about */
+.prose { max-width: 68ch; }
+.word { font-family: var(--display); font-weight: 700; }
+.word--called { color: var(--seal); }
+.word--missed { color: var(--stamp); }
+.tagline { font-family: var(--display); font-size: 1.35rem; font-style: italic; border-top: var(--rule); padding-top: var(--s3); }
+.example { border: 2px dashed var(--ink); background: var(--paper-deep); padding: var(--s3); margin: var(--s3) 0; }
+.example h3 { margin-top: var(--s1); }
+.example__pretend { color: var(--ink-soft); }
+.example__cases { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.example__cases li { border-left: 6px solid var(--ink-soft); padding-left: var(--s3); font-family: var(--display); font-size: 1.2rem; }
+.proofcards { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); margin: var(--s3) 0; }
+.proofcard { border-top: 4px solid var(--ink); padding-top: var(--s2); }
+.proofcard h3 { font-size: 1.5rem; font-style: italic; }
+.proofcard__ex { font-size: var(--t-small); border-left: 3px solid var(--seal); padding-left: var(--s2); margin-bottom: 0; }
+.verify-link { font-family: var(--display); font-size: 1.35rem; }
+.how { border-top: 4px solid var(--ink); margin-top: var(--s5); padding-top: var(--s3); }
+.how__deck { font-style: italic; max-width: 62ch; }
+.press { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); margin-top: var(--s4); }
+.line { list-style: none; padding: 0; margin: 0; counter-reset: station; }
+.station { position: relative; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--s3); padding-bottom: var(--s5); counter-increment: station; }
+.station:not(:last-child)::after { content: ""; position: absolute; left: 1.75rem; top: 3.5rem; bottom: 0.9rem; border-left: 3px solid var(--ink); }
+.station:not(:last-child) .station__body::after { content: ""; position: absolute; left: calc(1.75rem - 8px); bottom: 0.2rem; border: 9px solid transparent; border-top: 12px solid var(--ink); border-bottom: 0; }
+.station__no { display: flex; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; background: var(--ink); color: var(--paper); font: 700 2.2rem/1 var(--display); }
+.station__no::before { content: counter(station); }
+.station:nth-child(4) .station__no { background: var(--seal); }
+.station:nth-child(6) .station__no { background: var(--stamp); }
+.station h3 { font-size: 1.6rem; margin-bottom: var(--s1); }
+.station__body { min-width: 0; }
+.station__body p { max-width: 58ch; }
+.watchdogs { border: 2px dashed var(--ink); padding: var(--s3); align-self: start; background: var(--paper-deep); }
+.watchdogs h3 { font-style: italic; }
+.credits { padding-left: var(--s3); }
+.credits li { margin-bottom: var(--s2); }
+
 @media (min-width: 40rem) {
   .entry { grid-template-columns: 6rem 6rem minmax(0, 1fr); }
   .entry__what, .entry__time, .entry__chain, .entry__links { grid-column: 3; }
@@ -190,6 +228,9 @@ figcaption { font-size: var(--t-small); color: var(--ink-soft); }
 }
 
 @media (min-width: 60rem) {
+  .proofcards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .press { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: var(--s5); }
+  .watchdogs { position: sticky; top: var(--s3); }
   .lead { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
   .desk { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .desk .rail { border-left: var(--rule); padding-left: var(--s4); }

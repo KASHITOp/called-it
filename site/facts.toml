@@ -29,3 +29,17 @@ src = ".github/workflows/lock.yml, cron 0 6 * * 2"
 url = "https://github.com/KASHITOp/called-it/blob/main/.github/workflows/lock.yml"
 ts = "2026-12-14T01:07:33Z"
 when = "Tuesdays, 06:00 UTC (11:30 IST)"
+
+[[facts]]
+id = "collect_daily"
+src = ".github/workflows/collect.yml, cron 0 2 * * *"
+url = "https://github.com/KASHITOp/called-it/blob/main/.github/workflows/collect.yml"
+ts = "2026-12-18T00:00:00Z"
+when = "every day, 02:00 UTC (07:30 IST)"
+
+[[facts]]
+id = "watchdog_daily"
+src = ".github/workflows/watchdog.yml, cron 23 4 * * *"
+url = "https://github.com/KASHITOp/called-it/blob/main/.github/workflows/watchdog.yml"
+ts = "2026-12-18T00:00:00Z"
+when = "every day, 04:23 UTC"
