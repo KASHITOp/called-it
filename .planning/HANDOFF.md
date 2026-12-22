@@ -1,5 +1,14 @@
 # Handoff, unattended run of 2026-12-11
 
+> ## Open FAILs from the pre-final audit (2026-12-23), fixes proposed and NOT applied
+> Neither can lose, change or void a lock. Details: `.planning/PRE-FINAL-AUDIT.md`.
+> - **F-1: false watchdog alarm from about 1 Jan.** Eternal's final proofs are checked against DMART's
+>   reveal date, so `proof_check_failed` will fire every day. Proposed fix: give each proof its own
+>   company's limit in `scripts/proof_status.py`.
+> - **F-2: two lock runs created within about a minute of each other cannot both push.** The second
+>   record is safe in the database but the run goes red. Do not press "Re-run jobs". Proposed fix:
+>   `ref: main` on the checkout step in `lock.yml`.
+
 ## Stage 1: lock-path leakage gap (status block 1)
 - Done: `run_lock(..., reader_factory=PointInTimeReader)` in `nowcaster/src/nowcaster/lock.py`
   (default unchanged; the guard's refuse-only reader is not injectable, RUN-LOG D2).
@@ -134,3 +143,29 @@ via `gh api -X POST repos/KASHITOp/called-it/pages -f build_type=workflow`).
    after it via `workflow_run`; check the front page shows the new head seq.
 4. When results arrive, add verified rows to `data/actuals/actuals.csv` (see its README); the
    grading page and scoreboard fill in on the next build. Nothing is graded until then.
+
+# Unattended run of 2026-12-23 (branch `grading-ready`)
+
+## Stage 0: the 22 Dec weekly lock (status block 12, 2026-12-22 20:17 UTC; `main` 59b487b)
+**It ran.** Run 51065276899, created 13:07:40 UTC for the 06:00 slot: 7h07m40s late, success.
+
+| Seq | Company | Locked value (INR crore) | Previous (seq) | Changed |
+|---|---|---|---|---|
+| 7 | DMART | 21,031.59 | 21,031.59 (4) | no |
+| 8 | ETERNAL | 28,978.03 | 28,978.03 (5) | no |
+| 9 | TITAN | 35,298.09 | 35,298.09 (6) | no |
+
+- Snapshots 7 to 9 differ from 4 to 6 only in the `as_of` time, so the same inputs gave the same values.
+- `verify_ledger.py`: PASS, 10 records, head seq 9 `cd3266b4...8cc8`, rules files match seq 0.
+- Proofs: 0, 3 and 6 are confirmed in Bitcoin. 9.ots is submitted to four calendars and pending.
+- Open watchdog issue: #5, three `weekly_missing` alerts raised 11:53 UTC, 1h14m before the late lock
+  landed. False alarm from the delay; the next clean watchdog run should close it (not seen yet).
+- Site run 51093117622 (15:15 UTC) failed because Chrome did not start on the runner. The paper is
+  still online from the 13:08 build.
+
+## Stage 1: pre-final audit (status block 13)
+- `.planning/PRE-FINAL-AUDIT.md`: 30 of 30 trigger replays PASS (six triggers, delays 0, 13m, 20h,
+  36h, 71h). Eight of ten checks PASS; F-1 and F-2 FAIL (top of this file).
+- The official calls will most likely be the weekly records of 29 Dec (DMART, TITAN) and 5 Jan
+  (ETERNAL), because the rule is "last valid lock". Same values, different label.
+- Leave `LOCK_QUARTER` at Q3FY27 until 6 Jan 18:30 UTC.

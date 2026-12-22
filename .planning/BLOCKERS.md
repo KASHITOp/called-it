@@ -39,3 +39,13 @@ final-lock-a, final-lock-b, watchdog). The run was told never to touch that file
 `tests/scripts/test_watchdog_lock_callers.py::test_lock_caller_workflow_states_cover_both_callers_and_cannot_swallow_a_failure`.
 A stale paper is not a ledger-integrity risk (the ledger and proofs stay the record), so this
 was logged rather than forced.
+
+# Blockers (unattended run of 2026-12-23)
+
+## B-07. Eternal's final proofs will fail the watchdog's proof check (owner decision)
+Audit item F-1. `scripts/proof_status.py` on `main` needs a small fix, best before 31 Dec 23:47 UTC.
+Not applied because `main` is frozen. Until then a `proof_check_failed` alert on an Eternal seq is false.
+
+## B-08. Overlapping lock runs conflict on push (owner decision)
+Audit item F-2. One line in `lock.yml` on `main`. Not applied for the same reason. If it happens: do
+not re-run the job; the next successful lock publishes the missing record.
