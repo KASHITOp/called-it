@@ -169,3 +169,57 @@ via `gh api -X POST repos/KASHITOp/called-it/pages -f build_type=workflow`).
 - The official calls will most likely be the weekly records of 29 Dec (DMART, TITAN) and 5 Jan
   (ETERNAL), because the rule is "last valid lock". Same values, different label.
 - Leave `LOCK_QUARTER` at Q3FY27 until 6 Jan 18:30 UTC.
+
+## Stage 2: grading readiness (status block 14; branch `grading-ready`)
+- Add one verified row to `data/actuals/actuals.csv` and the paper grades itself. With no rows it still
+  says "Awaiting results".
+- Loader and grader: `nowcaster/src/nowcaster/actuals.py`. Helper: `scripts/grade_actuals.py` (`row`,
+  `check`). Site: front-page stamps, scoreboard, grading page with every lock graded.
+- Grades are not ledger records: PREREGISTRATION allows only rules, prediction and gap. No record type
+  was added.
+- Tests on the branch (local, SQLite): 1,919 passed, 370 skipped (almost all need Postgres, which CI
+  has). ruff check clean.
+- Leakage suite: correct reader exit 0 (158 passed). Leaky readers, each must fail:
+
+| Reader | Exit code | Failed tests |
+|---|---|---|
+| correct | 0 | 0 |
+| leaky-le | 1 | 11 |
+| leaky-nofilter | 1 | 18 |
+| leaky-period | 1 | 17 |
+| leaky-ingested | 1 | 6 |
+
+- Rehearsed: with three made-up results in a scratch copy, the site and grading tests pass (160).
+
+## Stage 3: playbook (status block 15)
+- `docs/RESULTS-DAY.md`: find the filing, read the line, make the row, check it against three PDFs,
+  publish, plus one page of what could go wrong.
+
+## Final block (status block 16, 2026-12-22 20:45 UTC)
+
+**All four stages are done. `grading-ready` is pushed as draft PR 6 and not merged.**
+
+| | |
+|---|---|
+| 22 Dec weekly lock | ran 7h07m late, seq 7 to 9, all three values unchanged |
+| Final triggers | 30 of 30 replays PASS |
+| Audit checks | 8 of 10 PASS; F-1 and F-2 FAIL (neither can lose or change a lock) |
+| CI | green, 4 of 4 jobs, run 51164204116 (Postgres 2,288 passed, 1 skipped; SQLite 1,919 passed, 370 skipped). This block was added after it, documentation only |
+| `main` before | 59b487b66f4add19a6e5d9b202d6a2abdcd7d03e |
+| `main` after | 59b487b66f4add19a6e5d9b202d6a2abdcd7d03e |
+| `ledger/`, PREREGISTRATION.md, config, workflows, variables, `phase-3` | unchanged |
+
+### Needs the owner
+1. **Before 31 Dec 23:47 UTC: decide on F-1.** Without the small fix to `scripts/proof_status.py`, the
+   watchdog raises a false `proof_check_failed` every day from about 1 Jan.
+2. **Decide on F-2.** One line in `lock.yml`. Until then, never press "Re-run jobs" on a red lock run.
+3. **Leave `LOCK_QUARTER` at Q3FY27** until 6 Jan 18:30 UTC.
+4. **On or after 7 Jan IST: merge PR 6**, following `docs/RESULTS-DAY.md` section 1. (The brief said
+   3 Jan, but Eternal can still lock until 6 Jan 18:30 UTC.)
+5. After all three report: add Q3FY27 to the seed history before Q4 locks start, or they become gaps.
+   No guide for this exists yet.
+
+### Not verified
+- The final-lock workflows have never run live, and GitHub can delay or drop a scheduled run.
+- Issue #5 has not closed yet; the next clean watchdog run should close it.
+- 9.ots is still waiting for a Bitcoin block.
