@@ -1,13 +1,8 @@
 # Handoff, unattended run of 2026-12-11
 
-> ## Open FAILs from the pre-final audit (2026-12-23), fixes proposed and NOT applied
-> Neither can lose, change or void a lock. Details: `.planning/PRE-FINAL-AUDIT.md`.
-> - **F-1: false watchdog alarm from about 1 Jan.** Eternal's final proofs are checked against DMART's
->   reveal date, so `proof_check_failed` will fire every day. Proposed fix: give each proof its own
->   company's limit in `scripts/proof_status.py`.
-> - **F-2: two lock runs created within about a minute of each other cannot both push.** The second
->   record is safe in the database but the run goes red. Do not press "Re-run jobs". Proposed fix:
->   `ref: main` on the checkout step in `lock.yml`.
+> ## F-1 and F-2 from the pre-final audit are FIXED on `main` (2026-12-23)
+> eed2b74 (`scripts/proof_status.py`) and 7939eba (`ref: main` in `lock.yml`). Details: status block 17
+> at the end of this file and the note at the top of `.planning/PRE-FINAL-AUDIT.md`.
 
 ## Stage 1: lock-path leakage gap (status block 1)
 - Done: `run_lock(..., reader_factory=PointInTimeReader)` in `nowcaster/src/nowcaster/lock.py`
@@ -223,3 +218,13 @@ via `gh api -X POST repos/KASHITOp/called-it/pages -f build_type=workflow`).
 - The final-lock workflows have never run live, and GitHub can delay or drop a scheduled run.
 - Issue #5 has not closed yet; the next clean watchdog run should close it.
 - 9.ots is still waiting for a Bitcoin block.
+
+## F-1 and F-2 fixed (status block 17, 2026-12-23)
+- `main` before 59b487b66f4add19a6e5d9b202d6a2abdcd7d03e, after 7939eba073ff6cf610b538104965230d2ca5db2c:
+  two commits, three files (`scripts/proof_status.py`, its test, one line in `lock.yml`).
+- CI on `main` 51215502568 green 4 of 4 (Postgres 2,221 passed, 1 skipped = the go-live gate; SQLite 1,852
+  passed, 370 skipped). The gate with `LOCKS_ENABLED=true`: 1 passed. Site 51215732687 green.
+- Rehearsal 51215568719 green; it wrote seq 8 to 10 on `rehearsal-ledger` only. The live ledger, variables,
+  PREREGISTRATION.md, config and the other workflows are unchanged.
+- `grading-ready` rebased onto 7939eba; PR 6 stays a draft. `docs/RESULTS-DAY.md` has "Rolling to Q4FY27".
+- Replaces points 1, 2 and 5 under "Needs the owner" in block 16. New: B-09 and B-10 in BLOCKERS.md.

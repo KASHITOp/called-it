@@ -42,10 +42,21 @@ was logged rather than forced.
 
 # Blockers (unattended run of 2026-12-23)
 
-## B-07. Eternal's final proofs will fail the watchdog's proof check (owner decision)
+## B-07. Eternal's final proofs will fail the watchdog's proof check (RESOLVED 2026-12-23, eed2b74)
+Original note:
 Audit item F-1. `scripts/proof_status.py` on `main` needs a small fix, best before 31 Dec 23:47 UTC.
 Not applied because `main` is frozen. Until then a `proof_check_failed` alert on an Eternal seq is false.
 
-## B-08. Overlapping lock runs conflict on push (owner decision)
+## B-08. Overlapping lock runs conflict on push (RESOLVED 2026-12-23, 7939eba)
+Original note:
 Audit item F-2. One line in `lock.yml` on `main`. Not applied for the same reason. If it happens: do
 not re-run the job; the next successful lock publishes the missing record.
+
+## B-09. Adding Q3FY27 to the seed turns CI red (open, due before the Q4 roll)
+Found on a scratch copy with the clock set to 10 Feb 2027. `test_canonical_csv_dry_runs_cleanly` (2 cases)
+and `tests/ledger/test_weekly_rehearsal.py` (6 tests) load the real seed with a clock frozen in 2026 and
+refuse January dates as "in the future". Tests only; locks and the site are not affected.
+
+## B-10. No final-lock dates for Q4FY27 (open, owner decision before late March 2027)
+Both final-lock workflows name Q3 dates. Weekly locks cover Q4, but Eternal's last one has only 12h30m of
+spare time, and the watchdog raises `final_missing` from 27 March. See `docs/RESULTS-DAY.md`.

@@ -4,6 +4,20 @@ Run 2026-12-23 (UTC evening of 22 Dec) against `main` 59b487b. Read-only on the 
 and the live ledger; every append below happened in a scratch SQLite store and scratch ledger
 folders that are not in this repository.
 
+> **Update, 23 December 2026, 01:10 UTC: F-1 and F-2 are fixed on `main`** (eed2b74 and 7939eba, owner
+> authorized). The text below is the audit as it stood before the fixes. Rechecked on 7939eba:
+> - 30 of 30 trigger replays PASS again; the table is unchanged.
+> - F-1: on the replayed seq 0 to 19 chain, days with `proof_check_failed` between 23 Dec and 19 Jan went
+>   from 19 to 0. Seq 17, 18 and 19 are now bound by 6 Jan 18:30 UTC. (Block times were simulated as
+>   lock time plus 3 hours; the real proofs do not exist yet.)
+> - F-2: two overlapping runs in scratch clones. Before: the second exits 1, nothing pushed. After: it
+>   pushes at the first attempt and the published ledger verifies with both records.
+> - Rehearsal dispatch 51215568719 (scratch schema and branch only): green, seq 8 to 10.
+> - New, small: a lock records the commit that triggered it (`GITHUB_SHA`). With `ref: main`, a queued
+>   run may use newer code than it records if someone pushes code in between. Do not push code to
+>   `main` while a lock is queued or running.
+> - Still true: do not press "Re-run jobs" on a lock run. It would push now, but it appends new records.
+
 ## Verdict
 
 **All six final triggers PASS at every delay tested (30 of 30).** Nothing found stops a lock.
