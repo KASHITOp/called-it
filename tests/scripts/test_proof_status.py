@@ -152,16 +152,80 @@ def test_writes_each_proofs_exit_code_and_its_git_commit_time(
     )
 
 
-def test_the_before_bound_is_the_ledger_wide_minimum_for_every_proof_including_rules(
+def bounds(root: Path, lines: list[bytes], proofs: list[int]) -> dict[int, str]:
+    """``{seq: --before}`` as the explorer check really receives it."""
+    ledger = make_ledger(root, lines, dict.fromkeys(proofs))
+    stub = make_stub(root, {})
+    assert run_main(ledger, root / "o.json", stub, root) == 0
+    return {int(c["proof"].removesuffix(".ots")): c["before"] for c in calls(stub)}
+
+
+def test_the_before_bound_is_the_earliest_reveal_among_the_predictions_a_proof_newly_covers(
     tmp_path: Path, lines: list[bytes]
 ) -> None:
-    ledger = make_ledger(tmp_path, lines, {0: None, 3: None})
-    stub = make_stub(tmp_path, {})
-    assert run_main(ledger, tmp_path / "o.json", stub, tmp_path) == 0
-    assert {c["proof"]: c["before"] for c in calls(stub)} == {
-        "0.ots": "2026-12-31T18:30:00Z",  # the rules record's proof gets the ledger-wide minimum
-        "3.ots": "2026-12-31T18:30:00Z",  # not its own (later) bound 2027-01-01
+    more = [*lines, line(4, epr="2027-01-06T18:30:00Z"), line(5, "gap")]
+    assert bounds(tmp_path, more, [0, 3, 4, 5]) == {
+        0: "2026-12-31T18:30:00Z",  # rules: covers no prediction, so the ledger-wide minimum
+        3: "2026-12-31T18:30:00Z",  # newly covers 1 to 3: the earliest of them, not its own
+        4: "2027-01-06T18:30:00Z",  # newly covers 4 only: 1 to 3 are proven by 3.ots
+        5: "2026-12-31T18:30:00Z",  # a gap is not a prediction: the ledger-wide minimum again
     }
+
+
+def test_a_missing_earlier_proof_never_loosens_the_bound(
+    tmp_path: Path, lines: list[bytes]
+) -> None:
+    # Without 3.ots, 4.ots is the first proof of records 1 to 3 and must predate their reveals too.
+    more = [*lines, line(4, epr="2027-01-06T18:30:00Z")]
+    assert bounds(tmp_path, more, [0, 4])[4] == "2026-12-31T18:30:00Z"
+
+
+# The Q3FY27 ledger as scheduled, seq 0 to 19: one entry per proof, the records it newly covers.
+LIMITS = {
+    "DMART": "2026-12-31T18:30:00Z",
+    "TITAN": "2027-01-01T18:30:00Z",
+    "ETERNAL": "2027-01-06T18:30:00Z",
+}
+WEEK = ["DMART", "ETERNAL", "TITAN"]
+RUNS = [
+    *(WEEK, WEEK, WEEK),  # seq 1 to 9, on the ledger today
+    *(["DMART"], ["TITAN"], ["DMART"], ["TITAN"]),  # seq 10 to 13, the final locks
+    WEEK,  # seq 14 to 16, weekly 29 Dec
+    *(["ETERNAL"], ["ETERNAL"], ["ETERNAL"]),  # seq 17 to 19, all after 31 Dec 18:30 UTC
+]
+
+
+@pytest.fixture(scope="module")
+def season(tmp_path_factory: pytest.TempPathFactory) -> tuple[list[str], dict[int, str]]:
+    """The company of each seq (index 0 is the rules record) and the bound of each proof."""
+    tickers = [""] + [ticker for run in RUNS for ticker in run]
+    proofs = [0]
+    for run in RUNS:
+        proofs.append(proofs[-1] + len(run))
+    ledger = [line(0, "rules")] + [
+        line(seq, epr=LIMITS[ticker]) for seq, ticker in enumerate(tickers) if seq
+    ]
+    return tickers, bounds(tmp_path_factory.mktemp("season"), ledger, proofs)
+
+
+def test_eternals_locks_after_31_dec_are_bound_by_eternals_own_limit(
+    season: tuple[list[str], dict[int, str]],
+) -> None:
+    tickers, bound = season
+    assert len(tickers) == 20
+    for seq in (17, 18, 19):
+        assert tickers[seq] == "ETERNAL"
+        assert bound[seq] == "2027-01-06T18:30:00Z"
+
+
+@pytest.mark.parametrize("seq", range(17))
+def test_every_earlier_record_is_proven_before_its_own_companys_limit(
+    season: tuple[list[str], dict[int, str]], seq: int
+) -> None:
+    tickers, bound = season
+    first_proof = min(p for p in bound if p >= seq)  # the proof that newly covers this record
+    limit = LIMITS[tickers[seq]] if seq else min(LIMITS.values())
+    assert bound[first_proof] <= limit
 
 
 def test_with_no_prediction_at_all_the_exit_is_not_checked_and_no_bound_is_invented(

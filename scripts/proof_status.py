@@ -8,9 +8,11 @@ For every ``<seq>.ots`` in ``<ledger-dir>/proofs`` this runs ``scripts/ots_explo
 
 - ``--digest``: the SHA-256 of ledger line ``seq`` exactly as it is in the ledger bytes (no
   newline), which is what the proof must be over; and
-- ``--before``: the earliest ``earliest_plausible_reveal`` among ALL prediction records of the
-  ledger (a ledger-wide minimum, also for the rules record's proof), so every proof must predate
-  the first possible reveal.
+- ``--before``: the earliest ``earliest_plausible_reveal`` among the prediction records this
+  proof NEWLY covers: the records after the previous proof, up to and including its own ``seq``.
+  A proof must predate the first possible reveal of every call it is the first to prove. Calls an
+  earlier proof already covers are held to their limit by that proof. A proof that newly covers no
+  prediction (the rules record's) gets the ledger-wide minimum.
 
 It also reads the git commit time of the proof file (``git log -1 --format=%ct``), null when the
 file is untracked. The result is one small JSON object with sorted keys:
@@ -71,6 +73,15 @@ def earliest_bound(lines: list[bytes]) -> str | None:
     return min(bounds) if bounds else None  # fixed-width UTC strings sort as instants
 
 
+def proof_bound(lines: list[bytes], previous: int, seq: int) -> str | None:
+    """The bound for the proof of ``seq`` when the proof before it is that of ``previous``.
+
+    ``previous`` is -1 for the first proof. Falls back to the ledger-wide minimum when the records
+    after ``previous`` up to ``seq`` hold no prediction, and to None when the ledger holds none.
+    """
+    return earliest_bound(lines[previous + 1 : seq + 1]) or earliest_bound(lines)
+
+
 def explorer_exit(explorer: Path, proof: Path, digest: str, before: str) -> int:
     """Run the explorer check; anything but 0, 1 or 2, and any timeout, is 1 (failed)."""
     command = [sys.executable, str(explorer), str(proof), "--digest", digest, "--before", before]
@@ -107,15 +118,15 @@ def proof_status(
     ledger_dir: Path, repo_dir: Path, explorer: Path
 ) -> dict[str, dict[str, int | None]]:
     lines = read_lines(ledger_dir / LEDGER_FILE)
-    bound = earliest_bound(lines)
     status: dict[str, dict[str, int | None]] = {}
     proofs_dir = ledger_dir / "proofs"
-    proofs = sorted(proofs_dir.glob("*.ots")) if proofs_dir.is_dir() else []
-    for proof in proofs:
-        match = PROOF_NAME.fullmatch(proof.name)
-        if match is None:
-            continue
-        seq = int(match.group(1))
+    found = proofs_dir.glob("*.ots") if proofs_dir.is_dir() else []
+    # By number, not by name ("10.ots" sorts before "9.ots"): each bound needs the proof before it.
+    proofs = sorted((int(m.group(1)), p) for p in found if (m := PROOF_NAME.fullmatch(p.name)))
+    previous = -1
+    for seq, proof in proofs:
+        bound = proof_bound(lines, previous, seq)
+        previous = seq
         if seq >= len(lines):
             code: int | None = EXIT_FAIL  # a proof for a record that is not in the ledger
         elif bound is None:
