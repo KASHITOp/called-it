@@ -46,6 +46,12 @@ FIXED_ERROR_CODES = frozenset(
         "terms_unverified",
         "store_rejected",
         "internal_error",
+        # Phase 3 file collectors (GST workbooks, Trends exports).
+        "layout_mismatch",
+        "units_unknown",
+        "sha256_mismatch",
+        "unzipped_too_large",
+        "manifest_invalid",
     }
 )
 _HTTP_CODE = re.compile(r"http_[1-5][0-9]{2}")

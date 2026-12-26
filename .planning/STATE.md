@@ -34,6 +34,8 @@ Last activity: 2026-12-14 — 02-14 sign-off, go-live variables set, LOCKS_ENABL
 
 Phase: 04 (The Public Paper) — 04-01 SHIPPED 2026-12-15 (commit efd4996). Static broadsheet on GitHub Pages at https://kashitop.github.io/called-it/, built by .github/workflows/site.yml (concurrency group `pages`, read-only, rebuilds after lock/final-lock/watchdog runs and daily). Phase numbering PROVISIONAL: the old Phase 4 (main model) is now "Phase 4M (deferred)" in ROADMAP.md; owner to confirm. LOCKS_ENABLED=true (set 2026-12-14T19:34:28Z); the 15 Dec scheduled weekly lock had not fired as of 15:30 UTC (scheduler delays of 11-19h seen before).
 
+Phase 3 (branch `phase-3`, draft PR #2, do not merge): built, awaiting owner review. Last activity 2026-12-17: extended revenue history candidates (21 rows, all verified=N) and leakage tests; real seed alone still gives 0 backtest folds until the owner verifies rows (03-VERIFY-SEED.md). The 2026-12-13 phase-3 status line ("02-14 awaiting sign-off") is superseded by the main status above.
+
 Progress: [██░░░░░░░░] 17% (1 of 6 phases)
 
 ## Performance Metrics
