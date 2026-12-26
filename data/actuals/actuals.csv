@@ -1,1 +1,1 @@
-ticker,fiscal_quarter,actual_inr_cr,reveal_at,first_reported_at,source_url,page_ref,verified,notes
+ticker,fiscal_quarter,revenue_from_operations_cr,source_url,source_doc,pdf_page,printed_label,available_at,sha256,verified,verified_by
