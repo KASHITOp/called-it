@@ -30,7 +30,7 @@ def _run(site_dir: Path, widths: str = WIDTHS) -> subprocess.CompletedProcess[st
         [node, str(RUNNER), str(site_dir), widths],
         capture_output=True,
         text=True,
-        timeout=240,
+        timeout=300,
         check=False,
     )
     if proc.returncode == 2:

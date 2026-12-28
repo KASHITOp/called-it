@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build the CALLED IT. public paper: a static site baked from the repository's record.
 
-    python3 site/build.py --out _site [--root .]
+    uv run python site/build.py --out _site [--root .]
 
-Standard library only. It READS ledger/ledger.jsonl, ledger/snapshots, ledger/proofs,
-PREREGISTRATION.md, config/universe.toml, data/seed/quarterly_revenue.csv,
-data/actuals/actuals.csv and site/facts.toml, and WRITES only the --out directory. It never
-writes to the repository, predicts nothing and grades only from verified actuals in the
-actuals file (empty today, so every grade reads AWAITING RESULTS).
+It READS ledger/ledger.jsonl, ledger/snapshots, ledger/proofs, PREREGISTRATION.md,
+config/universe.toml, data/seed/quarterly_revenue.csv, data/actuals/*.csv and site/facts.toml,
+and WRITES only the --out directory. It never writes to the repository and predicts nothing.
+Grades come from nowcaster.actuals and only from verified rows; with none, every grade reads
+AWAITING RESULTS. A row marked verified that cannot be used stops the build, so the paper that is
+already online stays up and no wrong grade is ever printed.
 
 Rules the build keeps (tested in tests/site/):
 - deterministic: no clock, no randomness, sorted inputs; the same inputs give the same bytes;
@@ -34,6 +35,25 @@ from datetime import UTC, datetime, timedelta, timezone
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
+from nowcaster.actuals import (
+    ACTUALS_FILE,
+    CALLED_IT,
+    FLAG_BEFORE_EPR,
+    FLAG_LATE,
+    MISSED,
+    NO_OFFICIAL_CALL,
+    RESTATEMENTS_FILE,
+    REVEALS_FILE,
+    Actual,
+    ActualsError,
+    GradedCall,
+    grade_book,
+    load_actuals,
+)
+from nowcaster.grading import BAND as CALLED_BAND
+from nowcaster.official import load_ledger
+from nowcaster.universe import load_universe
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ots_read import ProofFormatError, read_attestations
 
@@ -41,18 +61,6 @@ SITE_DIR = Path(__file__).resolve().parent
 IST = timezone(timedelta(hours=5, minutes=30))
 REPO_URL = "https://github.com/KASHITOp/called-it"
 BLOB_URL = f"{REPO_URL}/blob/main"
-CALLED_BAND = Decimal("0.03")
-ACTUALS_FIELDS = [
-    "ticker",
-    "fiscal_quarter",
-    "actual_inr_cr",
-    "reveal_at",
-    "first_reported_at",
-    "source_url",
-    "page_ref",
-    "verified",
-    "notes",
-]
 NICK = {"DMART": "DMart", "TITAN": "Titan", "ETERNAL": "Eternal"}
 BACKTEST_FILE = "data/backtest/phase3_summary.json"
 
@@ -212,8 +220,7 @@ class Inputs:
     universe: dict
     seed_bytes: bytes
     seed_rows: list[dict]
-    actuals_bytes: bytes
-    actuals_rows: list[dict]
+    graded: tuple[GradedCall, ...]
     facts: dict[str, dict]
     backtest: dict
     files: dict[str, bytes] = field(default_factory=dict)
@@ -253,17 +260,25 @@ def load(root: Path) -> Inputs:
         "PREREGISTRATION.md",
         "config/universe.toml",
         "data/seed/quarterly_revenue.csv",
-        "data/actuals/actuals.csv",
+        ACTUALS_FILE,
+        RESTATEMENTS_FILE,
+        REVEALS_FILE,
         BACKTEST_FILE,
         "ledger/ledger.jsonl",
     ):
         files[rel] = (root / rel).read_bytes()
     seed_rows = list(csv.DictReader(io.StringIO(files["data/seed/quarterly_revenue.csv"].decode())))
-    actuals_text = files["data/actuals/actuals.csv"].decode()
-    reader = csv.DictReader(io.StringIO(actuals_text))
-    if reader.fieldnames != ACTUALS_FIELDS:
-        raise SystemExit(f"data/actuals/actuals.csv header must be {','.join(ACTUALS_FIELDS)}")
-    actuals_rows = list(reader)
+    offsets = {
+        c.ticker: c.reveal_offset_days
+        for c in load_universe(root / "config" / "universe.toml").enabled()
+    }
+    book = load_actuals(root, offsets)
+    # The chain is re-verified before anything is graded from it.
+    graded = (
+        grade_book(load_ledger(root / "ledger" / "ledger.jsonl"), book, offsets)
+        if book.actuals
+        else ()
+    )
     facts_doc = tomllib.loads((SITE_DIR / "facts.toml").read_text(encoding="utf-8"))
     return Inputs(
         root=root,
@@ -276,8 +291,7 @@ def load(root: Path) -> Inputs:
         universe=tomllib.loads(files["config/universe.toml"].decode()),
         seed_bytes=files["data/seed/quarterly_revenue.csv"],
         seed_rows=seed_rows,
-        actuals_bytes=files["data/actuals/actuals.csv"],
-        actuals_rows=actuals_rows,
+        graded=graded,
         facts={f["id"]: f for f in facts_doc["facts"]},
         backtest=json.loads(files[BACKTEST_FILE].decode("utf-8")),
         files=files,
@@ -325,56 +339,51 @@ def coverage(inp: Inputs, seq: int) -> Coverage:
     return Coverage("unstamped")
 
 
-@dataclass
-class Grade:
-    ticker: str
-    quarter: str
-    row_index: int
-    row: dict
-    official: Record | None
-    error: Decimal | None
-    inside: bool | None
-    verdict: str  # CALLED IT, MISSED, NO OFFICIAL CALL
+def grade_for(inp: Inputs, ticker: str, quarter: str | None) -> GradedCall | None:
+    return next((g for g in inp.graded if g.key == (ticker, quarter)), None)
 
 
-def grades(inp: Inputs) -> list[Grade]:
-    """Grade only verified actuals (PREREGISTRATION section 9). Empty file -> no grades."""
-    out = []
-    for index, row in enumerate(inp.actuals_rows, start=2):
-        if row["verified"].strip().upper() != "Y":
-            continue
-        ticker, quarter = row["ticker"], row["fiscal_quarter"]
-        actual = Decimal(row["actual_inr_cr"])
-        reveal = parse_ts(row["reveal_at"])
-        valid = [
-            r
-            for r in locks_for(inp, ticker)
-            if r.kind == "prediction"
-            and r.data["fiscal_quarter"] == quarter
-            and parse_ts(r.data["locked_at"]) < reveal
-        ]
-        if not valid:
-            out.append(Grade(ticker, quarter, index, row, None, None, None, "NO OFFICIAL CALL"))
-            continue
-        official = valid[-1]
-        point = Decimal(official.data["point_inr_cr"])
-        error = (point - actual) / actual
-        lo, hi = official.data.get("lo80_inr_cr"), official.data.get("hi80_inr_cr")
-        inside = None if lo == "none" or hi == "none" else Decimal(lo) <= actual <= Decimal(hi)
-        called = abs(error) <= CALLED_BAND and inside is not False
-        out.append(
-            Grade(
-                ticker,
-                quarter,
-                index,
-                row,
-                official,
-                error,
-                inside,
-                "CALLED IT" if called else "MISSED",
-            )
-        )
-    return out
+def iso(value: datetime) -> str:
+    return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def actual_src(inp: Inputs, actual: Actual) -> Src:
+    return Src(
+        f"{actual.file}, row {actual.row} ({actual.source_url})",
+        iso(actual.available_at),
+        sha256(inp.files[actual.file]),
+    )
+
+
+def error_src(inp: Inputs, g: GradedCall, seq: int) -> Src:
+    return Src(
+        f"computed at build time from ledger seq {seq} and {g.actual.file} row {g.actual.row}",
+        iso(g.actual.available_at),
+        sha256(inp.files[g.actual.file]),
+    )
+
+
+def report_day(actual: Actual) -> str:
+    d = actual.available_at.astimezone(IST)
+    return f"{d.day} {d:%b %Y}"
+
+
+VERDICT_CLS = {CALLED_IT: "called", MISSED: "missed", NO_OFFICIAL_CALL: "missed"}
+
+
+def verdict_stamp(g: GradedCall) -> str:
+    return (
+        f'<p class="stamp stamp--{VERDICT_CLS[g.verdict]} stamp--inline">'
+        f"{esc(g.verdict if g.verdict != NO_OFFICIAL_CALL else 'No official call')}</p>"
+    )
+
+
+def error_html(inp: Inputs, g: GradedCall) -> str:
+    """|error| to 2 decimals plus the direction, e.g. 11.11% over."""
+    src = error_src(inp, g, g.call.official.seq)
+    if g.grade.direction == "exact":
+        return f"{n(pct(g.grade.abs_error), src)}, exact"
+    return f"{n(pct(g.grade.abs_error), src)} {g.grade.direction}"
 
 
 # --- page frame ----------------------------------------------------------------------------
@@ -462,6 +471,18 @@ def stamp(rec: Record, extra: str = "") -> str:
     )
 
 
+def lead_verdict(inp: Inputs, g: GradedCall, rec: Record) -> str:
+    """The lead stamp once the company has reported: same mark, same size, the verdict on it."""
+    word = "Called it" if g.verdict == CALLED_IT else "Missed"
+    cls = " stamp--called" if g.verdict == CALLED_IT else ""
+    return (
+        f'<div class="stamp{cls}" role="img" aria-label="{word}, ledger seq {rec.seq}">'
+        f'<span class="stamp__word">{word}</span>'
+        f'<span class="stamp__line">{error_html(inp, g)}</span>'
+        f'<span class="stamp__line">{n(f"seq {rec.seq}", rec.src)}</span></div>'
+    )
+
+
 def seal(inp: Inputs, rec: Record) -> str:
     cov = coverage(inp, rec.seq)
     if cov.state in ("block", "covered"):
@@ -508,7 +529,7 @@ def rule_box(inp: Inputs) -> str:
 
 
 def scoreboard(inp: Inputs) -> str:
-    gs = grades(inp)
+    gs = inp.graded
     if not gs:
         return """<section class="box box--score" aria-labelledby="score-h">
 <h2 id="score-h">Scoreboard</h2>
@@ -516,12 +537,13 @@ def scoreboard(inp: Inputs) -> str:
 <p>No company has reported yet, so there is nothing to score. This box stays blank until the first real number arrives. We are not going to tell you how good we are before we know.</p>
 <p><a href="grading.html">The grading page</a></p>
 </section>"""
-    asrc = inp.file_src("data/actuals/actuals.csv", max(g.row["first_reported_at"] for g in gs))
-    called = sum(g.verdict == "CALLED IT" for g in gs)
+    asrc = inp.file_src(ACTUALS_FILE, iso(max(g.actual.available_at for g in gs)))
+    called = sum(g.verdict == CALLED_IT for g in gs)
     missed = len(gs) - called
     return f"""<section class="box box--score" aria-labelledby="score-h">
 <h2 id="score-h">Scoreboard</h2>
 <p class="score">Called it: {n(called, asrc)}. Missed: {n(missed, asrc)}.</p>
+<p class="small">Official calls only. A company we had no valid call for counts as missed.</p>
 <p><a href="grading.html">Every grade, with its working</a></p>
 </section>"""
 
@@ -590,16 +612,29 @@ def call_card(inp: Inputs, ticker: str, heading: str = "h2") -> str:
     rec = latest(inp, ticker)
     slug = f"desk-{ticker.lower()}.html"
     name = company_name(inp, ticker)
+    g = grade_for(inp, ticker, rec.data["fiscal_quarter"]) if rec else None
+    if g is not None and g.call.official is not None:
+        rec = inp.records[g.call.official.seq]  # once graded, the card shows the official call
     if rec is None:
         return f"""<article class="desk-card"><{heading}><a href="{slug}">{esc(name)}</a></{heading}>
 <p>No lock in the ledger yet. Nothing is printed until something is locked.</p></article>"""
     d, src = rec.data, rec.src
+    outcome, when = "", ""
+    if g is not None:
+        asrc = actual_src(inp, g.actual)
+        outcome = verdict_stamp(g)
+        when = (
+            f"<dt>They reported</dt><dd>&#8377;{n(inr(g.actual.revenue_cr), asrc)} crore, "
+            f"{n(report_day(g.actual), asrc)}</dd>"
+        )
+        if g.grade is not None:
+            when += f"<dt>Error</dt><dd>{error_html(inp, g)}</dd>"
     if rec.kind == "gap":
         return f"""<article class="desk-card desk-card--gap">
 <p class="company"><a href="{slug}">{esc(name)}</a></p>
 <{heading} class="card-h">No number. A gap, on the record.</{heading}>
-<p>The baseline refused to call {n(fmt_q(d["fiscal_quarter"]), src)}: <code>{esc(d["reason_code"])}</code>. A gap is not a lock, and we print it so you can see we did not quietly skip a week.</p>
-<dl class="facts"><dt>Recorded</dt><dd>{time_pair(d["attempted_at"], src)}</dd>
+{outcome}<p>The baseline refused to call {n(fmt_q(d["fiscal_quarter"]), src)}: <code>{esc(d["reason_code"])}</code>. A gap is not a lock, and we print it so you can see we did not quietly skip a week.</p>
+<dl class="facts">{when}<dt>Recorded</dt><dd>{time_pair(d["attempted_at"], src)}</dd>
 <dt>Ledger</dt><dd>{n(f"seq {rec.seq}", src)}, hash <span class="hash">{n(rec.hash[:16], src)}</span></dd></dl>
 {seal(inp, rec)}</article>"""
     labels = d.get("labels", "none")
@@ -612,16 +647,20 @@ def call_card(inp: Inputs, ticker: str, heading: str = "h2") -> str:
         "ttm_yoy": "trailing-year growth",
         "break_single_pair": "single-pair growth across a reporting break",
     }.get(d["baseline_method"], d["baseline_method"])
+    if g is None:
+        when = (
+            f"<dt>Reveal</dt><dd>not before {countdown(d['earliest_plausible_reveal'], src)}</dd>"
+        )
     return f"""<article class="desk-card">
 <p class="company"><a href="{slug}">{esc(name)}</a></p>
 <{heading} class="card-h">&#8377;{n(inr(d["point_inr_cr"]), src)} <span class="unit">crore</span></{heading}>
-<p class="deck">Consolidated revenue from operations for {n(fmt_q(d["fiscal_quarter"]), src)}, called by the baseline using {esc(method)} of {n(pct(Decimal(d["growth"])), src)}.</p>
+{outcome}<p class="deck">Consolidated revenue from operations for {n(fmt_q(d["fiscal_quarter"]), src)}, called by the baseline using {esc(method)} of {n(pct(Decimal(d["growth"])), src)}.</p>
 {label_html}
 <dl class="facts">
 <dt>Locked</dt><dd>{time_pair(d["locked_at"], src)}</dd>
 <dt>Kind</dt><dd>{esc(rec.label)} lock</dd>
 <dt>Ledger</dt><dd>{n(f"seq {rec.seq}", src)}, hash <span class="hash">{n(rec.hash[:16], src)}</span></dd>
-<dt>Reveal</dt><dd>not before {countdown(d["earliest_plausible_reveal"], src)}</dd>
+{when}
 <dt>Interval</dt><dd>{esc(d["interval_label"])}</dd>
 </dl>
 {seal(inp, rec)}
@@ -640,7 +679,26 @@ def build_index(inp: Inputs) -> str:
         (latest(inp, t) for t in tickers if latest(inp, t) and latest(inp, t).kind == "prediction"),
         None,
     )
-    if lead is not None:
+    # Once companies report, the newest result leads. A company with no official call cannot.
+    reported = [
+        g
+        for t in tickers
+        if latest(inp, t)
+        and (g := grade_for(inp, t, latest(inp, t).data["fiscal_quarter"]))
+        and g.call.official
+    ]
+    if reported:
+        g = max(reported, key=lambda x: (x.actual.available_at, x.actual.ticker))
+        lead = inp.records[g.call.official.seq]
+        d, asrc = lead.data, actual_src(inp, g.actual)
+        lead_html = f"""<section class="lead" aria-labelledby="lead-h">
+<div class="lead__text">
+<h1 id="lead-h" class="lead-h">WE SAID &#8377;{n(inr(d["point_inr_cr"]), lead.src)} CRORE. THEY SAID &#8377;{n(inr(g.actual.revenue_cr), asrc)}. {esc(g.verdict)}.</h1>
+<p class="lead-deck">{esc(company_name(inp, d["ticker"]))} reported its {n(fmt_q(d["fiscal_quarter"]), lead.src)} revenue on {n(report_day(g.actual), asrc)}. Our call was locked on {n(fmt_ist(d["locked_at"]), lead.src)}, before the number was public. We were off by {error_html(inp, g)}. <a href="grading.html">The working</a>.</p>
+</div>
+{lead_verdict(inp, g, lead)}
+</section>"""
+    elif lead is not None:
         cov = coverage(inp, lead.seq)
         tail = (
             "ON BITCOIN."
@@ -1125,67 +1183,123 @@ def build_backtest(inp: Inputs) -> str:
     )
 
 
+FLAG_TEXT = {
+    FLAG_BEFORE_EPR: "The number was public before the earliest date we had planned for.",
+    FLAG_LATE: "Recorded unusually long after the quarter ended.",
+}
+HISTORY_WORD = {
+    "official": "official call",
+    "earlier": "earlier lock",
+    "VOID": "VOID, made after the number was public",
+    "invalid": "not valid",
+}
+
+
+def history_html(inp: Inputs, g: GradedCall) -> str:
+    """Every lock for the quarter, graded (section 9), with VOID ones greyed and never hidden."""
+    items = []
+    for h in g.history:
+        rec = inp.records[h.record.seq]
+        head = f"{n(f'seq {rec.seq}', rec.src)}, {n(fmt_utc(rec.ts), rec.src)}: "
+        if h.status == "gap":
+            items.append(
+                f"<li>{head}gap <code>{esc(rec.data['reason_code'])}</code>. Not a lock.</li>"
+            )
+            continue
+        esrc = error_src(inp, g, rec.seq)
+        cls = ' class="void"' if h.status in ("VOID", "invalid") else ""
+        items.append(
+            f"<li{cls}>{head}&#8377;{n(inr(rec.data['point_inr_cr']), rec.src)} crore, "
+            f"{n(pct(h.grade.abs_error), esrc)} {h.grade.direction} ({HISTORY_WORD[h.status]})</li>"
+        )
+    if not items:
+        return ""
+    return f"""<h3>Every lock, graded</h3>
+<ul class="history">{"".join(items)}</ul>
+<p class="small">Only the official call counts. The rest show how the call moved.</p>"""
+
+
+def grade_card(inp: Inputs, g: GradedCall) -> str:
+    a, asrc = g.actual, actual_src(inp, g.actual)
+    name = esc(company_name(inp, a.ticker))
+    actual = f"&#8377;{n(inr(a.revenue_cr), asrc)} crore"
+    source = (
+        f'<dt>Filing</dt><dd><a href="{esc(a.source_url)}" rel="noopener noreferrer">'
+        f"{n(a.source_doc, asrc, '')}</a>, page {n(a.pdf_page, asrc)}</dd>"
+        f"<dt>As printed</dt><dd>{n(a.printed_label, asrc, '')}</dd>"
+    )
+    notes = "".join(f'<p class="small">{FLAG_TEXT[flag]}</p>' for flag in g.flags)
+    for r in g.restatements:
+        rsrc = actual_src(inp, r)
+        notes += (
+            f'<p class="small">Restated on {n(report_day(r), rsrc)} to '
+            f"&#8377;{n(inr(r.revenue_cr), rsrc)} crore. The grade stays on the first-reported "
+            "number.</p>"
+        )
+    cls = VERDICT_CLS[g.verdict]
+    head = f"""<article class="grade grade--{cls}"><h2>{name}, {n(fmt_q(a.quarter.label), asrc)}</h2>
+{verdict_stamp(g)}"""
+    if g.call.official is None:
+        return f"""{head}
+<p>The company reported {actual}. We had no valid lock before it did. That is a published miss.</p>
+<dl class="facts">{source}</dl>{notes}
+{history_html(inp, g)}</article>"""
+    o = inp.records[g.call.official.seq]
+    interval = {None: "N/A, baseline call", True: "yes", False: "no"}[g.inside_interval]
+    beat = {None: "N/A, baseline call", True: "yes", False: "no"}[g.beat_baseline]
+    return f"""{head}
+<dl class="facts"><dt>We called</dt><dd>&#8377;{n(inr(o.data["point_inr_cr"]), o.src)} crore ({n(f"seq {o.seq}", o.src)}, {n(fmt_utc(o.data["locked_at"]), o.src)})</dd>
+<dt>They reported</dt><dd>{actual}, {n(report_day(a), asrc)}</dd>
+<dt>Error</dt><dd>{error_html(inp, g)}</dd>
+<dt>Inside interval</dt><dd>{interval}</dd>
+<dt>Beat baseline</dt><dd>{beat}</dd>
+{source}</dl>{notes}
+{history_html(inp, g)}</article>"""
+
+
 def build_grading(inp: Inputs) -> str:
-    gs = grades(inp)
-    by_key = {(g.ticker, g.quarter): g for g in gs}
-    asha = sha256(inp.actuals_bytes)
-    cards = []
+    cards, shown = [], set()
     for company in companies(inp):
         ticker = company["ticker"]
         rec = latest(inp, ticker)
         quarter = rec.data["fiscal_quarter"] if rec else None
-        g = by_key.get((ticker, quarter)) if quarter else None
-        name = esc(company["name"])
-        if g is None:
-            when = (
-                f"Not before {countdown(rec.data['earliest_plausible_reveal'], rec.src)}."
-                if rec and "earliest_plausible_reveal" in rec.data
-                else ""
-            )
-            qtext = n(fmt_q(quarter), rec.src) if rec else "this quarter"
-            cards.append(f"""<article class="grade grade--awaiting">
-<h2>{name}, {qtext}</h2>
+        g = grade_for(inp, ticker, quarter)
+        if g is not None:
+            cards.append(grade_card(inp, g))
+            shown.add(g.key)
+            continue
+        when = (
+            f"Not before {countdown(rec.data['earliest_plausible_reveal'], rec.src)}."
+            if rec and "earliest_plausible_reveal" in rec.data
+            else ""
+        )
+        qtext = n(fmt_q(quarter), rec.src) if rec else "this quarter"
+        cards.append(f"""<article class="grade grade--awaiting">
+<h2>{esc(company["name"])}, {qtext}</h2>
 <p class="stamp stamp--pending stamp--inline">Awaiting results</p>
 <p>No first-reported number has been recorded for this quarter, so there is nothing to grade. {when}</p>
 </article>""")
-            continue
-        asrc = Src(
-            f"data/actuals/actuals.csv, row {g.row_index} ({g.row['source_url']})",
-            g.row["first_reported_at"],
-            asha,
-        )
-        actual = f"&#8377;{n(inr(g.row['actual_inr_cr']), asrc)} crore"
-        if g.official is None:
-            cards.append(f"""<article class="grade grade--missed"><h2>{name}, {n(fmt_q(g.quarter), asrc)}</h2>
-<p class="stamp stamp--missed stamp--inline">No official call</p>
-<p>The company reported {actual}. We had no valid lock before it did. That is a published miss.</p></article>""")
-            continue
-        o = g.official
-        esrc = Src(
-            f"computed at build time from ledger seq {o.seq} and data/actuals/actuals.csv row {g.row_index}",
-            g.row["first_reported_at"],
-            asha,
-        )
-        direction = "over" if g.error > 0 else "under" if g.error < 0 else "exact"
-        verdict_cls = "called" if g.verdict == "CALLED IT" else "missed"
-        cards.append(f"""<article class="grade grade--{verdict_cls}"><h2>{name}, {n(fmt_q(g.quarter), o.src)}</h2>
-<p class="stamp stamp--{verdict_cls} stamp--inline">{esc(g.verdict)}</p>
-<dl class="facts"><dt>We called</dt><dd>&#8377;{n(inr(o.data["point_inr_cr"]), o.src)} crore ({n(f"seq {o.seq}", o.src)}, {n(fmt_utc(o.data["locked_at"]), o.src)})</dd>
-<dt>They reported</dt><dd>{actual}</dd>
-<dt>Error</dt><dd>{n(pct(abs(g.error)), esrc)} {direction}</dd></dl></article>""")
+    # A grade never leaves the page when the company's next quarter starts.
+    older = sorted(
+        (g for g in inp.graded if g.key not in shown),
+        key=lambda g: (g.actual.quarter, g.actual.ticker),
+        reverse=True,
+    )
+    cards += [grade_card(inp, g) for g in older]
     body = f"""<section class="page-head">
 <h1>Grading</h1>
 <p class="lead-deck">Called versus reported, once the company reports. Graded by the rule in the box, against the first-reported number, using the last valid lock before the reveal.</p>
 </section>
 <div class="grades">{"".join(cards)}</div>
 {rule_box(inp)}
-<p class="small">Grades are computed when this page is built, from <a href="data/actuals.csv">the actuals file</a>, and only from rows verified against the company&#8217;s filing. The browser grades nothing.</p>"""
+<p class="small">Grades are computed when this page is built, from <a href="data/actuals.csv">the actuals file</a>, and only from rows verified against the company&#8217;s filing. Later changes are kept in <a href="data/restatements.csv">the restatements file</a> and never re-grade; numbers that were public early are in <a href="data/reveals.csv">the reveals file</a>. The browser grades nothing.</p>"""
     return page(
         inp,
         "grading.html",
         "Grading",
         "CALLED IT. grades: called versus reported, after each reveal.",
         body,
+        ("static/countdown.js",),
     )
 
 
@@ -1226,6 +1340,13 @@ def example_card(inp: Inputs) -> str:
     rec = calls[-1]
     d, src = rec.data, rec.src
     called = Decimal(d["point_inr_cr"])
+    done = grade_for(inp, "DMART", d["fiscal_quarter"]) is not None
+    verb = "only show" if done else "to show"
+    known = (
+        'The real result is in now, on <a href="grading.html">the grading page</a>. These two'
+        if done
+        else "What DMart reports is not known yet, so here are two"
+    )
     cases = []
     for actual in EXAMPLE_ACTUALS:
         off = abs(called - actual) / actual
@@ -1239,7 +1360,7 @@ def example_card(inp: Inputs) -> str:
 <p class="stamp stamp--pending stamp--inline">Example</p>
 <h3 id="example-h">A real call, and two pretend results</h3>
 <p>On {n(fmt_day(d["locked_at"]), src)} we said {esc(company_name(inp, "DMART"))} (DMart) would report &#8377;{n(inr(d["point_inr_cr"]), src)} crore for {n(quarter_span(d["fiscal_quarter"]), src)}. That is ledger {n(f"seq {rec.seq}", src)}, locked at {n(fmt_utc(d["locked_at"]), src)}.</p>
-<p class="example__pretend">The call is real. What DMart reports is not known yet, so here are two <em>made-up</em> outcomes to show how the grading works:</p>
+<p class="example__pretend">The call is real. {known} <em>made-up</em> outcomes {verb} how the grading works:</p>
 <ul class="example__cases">{"".join(cases)}</ul>
 </section>"""
 
@@ -1272,8 +1393,8 @@ def build_what_is_this(inp: Inputs) -> str:
         stamp_line = f"""<p>The newest proof covers the ledger through {n(f"seq {p.seq}", psrc)} and is anchored in Bitcoin block {n(f"{p.heights[0]:,}", psrc)}. <a href="ledger/proofs/{p.name}">The proof file</a>, readable by anyone.</p>"""
     else:
         stamp_line = "<p>No proof has reached a Bitcoin block yet. The calendars are still waiting for one, and we say so rather than pretend.</p>"
-    gs = grades(inp)
-    gsrc = inp.file_src("data/actuals/actuals.csv", head.ts)
+    gs = inp.graded
+    gsrc = inp.file_src(ACTUALS_FILE, head.ts)
     body = f"""<section class="page-head">
 <h1 class="lead-h">We guess the number before the company tells us. Then we check.</h1>
 </section>
@@ -1449,7 +1570,8 @@ def build(root: Path, out: Path) -> list[str]:
     copy_bytes(out / "rules" / "PREREGISTRATION.md", inp.prereg)
     copy_bytes(out / "rules" / "universe.toml", inp.universe_bytes)
     copy_bytes(out / "data" / "quarterly_revenue.csv", inp.seed_bytes)
-    copy_bytes(out / "data" / "actuals.csv", inp.actuals_bytes)
+    for rel in (ACTUALS_FILE, RESTATEMENTS_FILE, REVEALS_FILE):
+        copy_bytes(out / "data" / Path(rel).name, inp.files[rel])
     copy_bytes(out / "data" / "backtest_phase3_summary.json", inp.files[BACKTEST_FILE])
     manifest = {
         "proofs": sorted(p.name for p in inp.proofs.values()),
@@ -1466,7 +1588,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="_site", help="output directory (replaced)")
     parser.add_argument("--root", default=str(SITE_DIR.parent), help="repository root to read")
     args = parser.parse_args(argv)
-    pages = build(Path(args.root).resolve(), Path(args.out).resolve())
+    try:
+        pages = build(Path(args.root).resolve(), Path(args.out).resolve())
+    except ActualsError as exc:
+        print(f"nothing built: {exc}", file=sys.stderr)
+        return 1
     print(f"built {len(pages)} pages into {args.out}")
     return 0
 

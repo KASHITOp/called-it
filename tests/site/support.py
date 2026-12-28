@@ -11,6 +11,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
+from tests.actuals_helpers import write_actuals
 from tests.ledger_fixtures import FROZEN_SEQ6
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -30,13 +31,13 @@ SOURCE_PREFIXES = (
     "Repository variable ",
     "computed at build time from ledger seq ",
 )
-# Copied into the temp root of a test build (everything build.py reads besides the ledger, which
-# copy_root takes from an explicit source: a frozen fixture by default, never the live head).
+# Copied into the temp root of a test build. The ledger comes from an explicit source (a frozen
+# fixture by default, never the live head), and data/actuals/ starts with no rows, so the first
+# real result the owner records cannot turn a test red.
 INPUTS = (
     "PREREGISTRATION.md",
     "config/universe.toml",
     "data/seed/quarterly_revenue.csv",
-    "data/actuals/actuals.csv",
     "data/backtest/phase3_summary.json",
 )
 
@@ -66,6 +67,7 @@ def copy_root(dest: Path, ledger: Path = FROZEN_SEQ6) -> Path:
             shutil.copytree(src, target)
         else:
             shutil.copyfile(src, target)
+    write_actuals(dest)
     return dest
 
 

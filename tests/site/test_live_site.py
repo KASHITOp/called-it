@@ -1,19 +1,21 @@
 """The paper built from the LIVE ledger: forever-true invariants only (tests/ledger_fixtures.py).
 
 Every other site test builds from a frozen fixture ledger. These build from ``live_ledger_dir()``
-and assert only what a future lock cannot change: the build succeeds, every number carries its
+with the real data/actuals/ files, and
+assert only what a future lock or result cannot change: the build succeeds, every number carries its
 source, the front page names the real head, and both verifiers pass the live chain.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 from tests.ledger_fixtures import FROZEN_SEQ6_HEAD, live_ledger_dir
-from tests.site.support import check_provenance, copy_root, load_build
+from tests.site.support import REPO_ROOT, check_provenance, copy_root, load_build
 from tests.site.test_verifier_parity import _copy, _run_both
 
 pytestmark = pytest.mark.live_ledger
@@ -28,6 +30,7 @@ def _head_seq() -> int:
 def live_pages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     base = tmp_path_factory.mktemp("live-site")
     root = copy_root(base / "root", ledger=live_ledger_dir())
+    shutil.copytree(REPO_ROOT / "data" / "actuals", root / "data" / "actuals", dirs_exist_ok=True)
     load_build().build(root, base / "out")
     return {p.name: p.read_text(encoding="utf-8") for p in (base / "out").glob("*.html")}
 

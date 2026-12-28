@@ -47,28 +47,54 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
-const profile = mkdtempSync(join(tmpdir(), "overflow-"));
-const chrome = spawn(chromePath, [
-  "--headless=new", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
-  `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "about:blank",
-], { stdio: ["ignore", "ignore", "pipe"] });
+// A busy CI runner sometimes needs longer than 20 s to start Chrome, or drops the first start.
+// That once blocked a deploy with nothing wrong in the pages, so wait longer and try three times.
+const START_MS = 45000;
+const STARTS = 3;
+let chrome, profile;
 
-function cleanup() {
-  try { chrome.kill(); } catch {}
-  server.close();
-  setTimeout(() => { try { rmSync(profile, { recursive: true, force: true }); } catch {} }, 500).unref();
+function stopChrome() {
+  const [proc, dir] = [chrome, profile];
+  try { proc.kill(); } catch {}
+  setTimeout(() => { try { rmSync(dir, { recursive: true, force: true }); } catch {} }, 500).unref();
 }
 
-const wsUrl = await new Promise((resolve, reject) => {
-  let buf = "";
-  const t = setTimeout(() => reject(new Error("Chrome did not start")), 20000);
-  chrome.stderr.on("data", (d) => {
-    buf += d;
-    const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
-    if (m) { clearTimeout(t); resolve(m[1]); }
+function cleanup() {
+  stopChrome();
+  server.close();
+}
+
+function startChrome() {
+  profile = mkdtempSync(join(tmpdir(), "overflow-"));
+  chrome = spawn(chromePath, [
+    "--headless=new", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run",
+    "--hide-scrollbars", "about:blank",
+  ], { stdio: ["ignore", "ignore", "pipe"] });
+  return new Promise((resolve, reject) => {
+    let buf = "";
+    const t = setTimeout(() => reject(new Error("Chrome did not start")), START_MS);
+    const fail = (why) => { clearTimeout(t); reject(new Error(why)); };
+    chrome.stderr.on("data", (d) => {
+      buf += d;
+      const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
+      if (m) { clearTimeout(t); resolve(m[1]); }
+    });
+    chrome.on("error", (e) => fail(String(e)));
+    chrome.on("exit", () => fail("Chrome exited early"));
   });
-  chrome.on("exit", () => reject(new Error("Chrome exited early")));
-}).catch((e) => { console.error(String(e)); cleanup(); process.exit(3); });
+}
+
+let wsUrl;
+for (let attempt = 1; !wsUrl; attempt++) {
+  try {
+    wsUrl = await startChrome();
+  } catch (e) {
+    console.error(`start ${attempt} of ${STARTS}: ${e.message}`);
+    stopChrome();
+    if (attempt === STARTS) { server.close(); process.exit(3); }
+  }
+}
 
 // Minimal CDP client over the browser websocket.
 const ws = new WebSocket(wsUrl);

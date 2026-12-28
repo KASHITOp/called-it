@@ -179,7 +179,8 @@ figcaption { font-size: var(--t-small); color: var(--ink-soft); }
 
 /* Grading */
 .grades { display: grid; gap: var(--s4); margin-bottom: var(--s4); }
-.grade { border-top: var(--rule); padding-top: var(--s3); }
+.grade { border-top: var(--rule); padding-top: var(--s3); min-width: 0; overflow-wrap: anywhere; }
+.void { color: var(--ink-soft); text-decoration: line-through; }
 
 /* Footer */
 .colophon { border-top: 4px solid var(--ink); margin-top: var(--s5); padding-top: var(--s3); font-size: var(--t-small); max-width: 80ch; }
