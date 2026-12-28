@@ -1,0 +1,6 @@
+# Google Trends CSV exports saved by hand (see README.md). Research and educational use only.
+# Data source: Google Trends. One [[exports]] entry per file:
+#   file, term, geo = "IN", window_start, window_end, exported_at (with offset), sha256.
+# No export has been added yet.
+
+schema_version = "trends-manifest-1"

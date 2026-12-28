@@ -72,6 +72,7 @@ def test_the_allow_list_is_exactly_the_fetched_endpoints() -> None:
         "rss.marketingtools.apple.com",
         "itunes.apple.com",
         "play.google.com",
+        "tutorial.gst.gov.in",  # the GST workbook base URL (Phase 3)
     }
 
 

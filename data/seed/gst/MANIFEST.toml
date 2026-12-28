@@ -1,0 +1,6 @@
+# GSTN state-wise workbooks downloaded by hand (see README.md). Research and educational use only.
+# One [[files]] entry per workbook saved unchanged in this folder:
+#   name, source_url (ends with the name), downloaded_at (with +05:30), sha256 (64 lower-case hex).
+# No workbook has been downloaded yet (BLOCKERS B-05).
+
+schema_version = "gst-manifest-1"

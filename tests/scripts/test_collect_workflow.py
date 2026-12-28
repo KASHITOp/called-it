@@ -103,7 +103,7 @@ def test_the_secret_is_only_in_step_level_env_of_the_two_database_steps() -> Non
     holders = [s for s in _steps() if "secrets.DATABASE_URL" in s]
     assert [h.splitlines()[0] for h in holders] == [
         "      - name: Migrate and self-check the database",
-        "      - name: Collect the forward signals and show the run log",
+        "      - name: Collect the forward signals and GST, and show the run log",
     ]
     assert "secrets." not in re.sub(r"secrets\.DATABASE_URL", "", CODE)
     assert "DATABASE_URL" not in "\n".join(_code_lines()[: _code_lines().index("jobs:")])
@@ -151,16 +151,26 @@ def test_database_steps_run_in_order_and_collect_is_forward_only_and_unretried()
     migrate = _run_block(_step("Migrate and self-check the database"))
     assert migrate.index("alembic upgrade head") < migrate.index("nowcast db check")
     collect = _run_block(_step("Collect the forward signals"))
-    assert collect.index("nowcast collect --forward") < collect.index("nowcast runs --limit 30")
+    # Order: forward first, then GST (Phase 3, P-01), then the run log.
+    assert (
+        collect.index("nowcast collect --forward")
+        < collect.index("nowcast collect gst")
+        < collect.index("nowcast runs --limit 30")
+    )
     assert TEXT.count("nowcast collect --forward") == 1
+    assert CODE.count("nowcast collect gst") == 1
     # D-13: nothing catches up, retries or carries a value forward at workflow level.
     for banned in ("retry", "while ", "until ", "for attempt", "sleep", "continue-on-error"):
         assert banned not in CODE, banned
     # The run's exit status is the collector's (3 when a source failed), never swallowed.
     assert 'if [ "$code" -ne 0 ]; then exit "$code"; fi' in collect
+    assert 'if [ "$gst_code" -ne 0 ]; then exit "$gst_code"; fi' in collect
+    assert collect.index('exit "$code"') < collect.index('exit "$gst_code"') < collect.index(
+        'exit "$runs_code"'
+    )
     names = [re.search(r"name: (.*)", s).group(1) for s in _steps() if "name: " in s]  # type: ignore[union-attr]
     assert names.index("Migrate and self-check the database") < names.index(
-        "Collect the forward signals and show the run log"
+        "Collect the forward signals and GST, and show the run log"
     )
 
 

@@ -23,7 +23,7 @@ from calledit_data.calendar.reveal import (
     earliest_plausible_reveal,
     reveal_calendar,
 )
-from calledit_data.calendar.tz import to_ist
+from calledit_data.calendar.tz import date_start_ist_utc, ist_date, to_ist
 from calledit_data.collectors.forward import (
     ForwardPlan,
     RunResult,
@@ -31,7 +31,9 @@ from calledit_data.collectors.forward import (
     run_forward,
     source_names,
 )
+from calledit_data.collectors.gst import GstFileResult, run_gst
 from calledit_data.collectors.sources import SourcesConfig, SourcesError, load_sources
+from calledit_data.collectors.trends import TrendsFileResult, load_trends
 from calledit_data.db.check import env_file_lines, run_db_check
 from calledit_data.db.engine import make_engine
 from calledit_data.db.schema import collector_runs, predictions
@@ -42,7 +44,7 @@ from calledit_data.db.settings import (
     get_settings,
     require_live_write_context,
 )
-from calledit_data.pit.reader import PointInTimeReader
+from calledit_data.pit.reader import Mode, PointInTimeReader
 from calledit_data.seed.loader import (
     CANONICAL_SEED_PATH,
     SeedCompanyRules,
@@ -62,7 +64,8 @@ from nowcaster.baseline import (
 )
 from nowcaster.clock import now_utc
 from nowcaster.exit_codes import EXIT_CODE_HELP, EXIT_ENV, EXIT_PARTIAL
-from nowcaster.ledger.canonical import CanonicalError, format_money, format_ts
+from nowcaster.features import FEATURE_SCHEME, MISSING, build_features
+from nowcaster.ledger.canonical import CanonicalError, format_money, format_ratio, format_ts
 from nowcaster.ledger.chain import ForkError, RecordError
 from nowcaster.ledger.export import ExportError, export_ledger
 from nowcaster.ledger.head import HeadError, read_head_line, write_head_bytes
@@ -391,6 +394,91 @@ def baseline(
     typer.echo(f"universe_sha256: {loaded.universe_sha256}")
 
 
+class FeatureModeOption(StrEnum):
+    backtest = "backtest"
+    live = "live"
+
+
+_AS_OF_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _parse_as_of(text: str) -> datetime:
+    """``YYYY-MM-DD`` (00:00:00 IST of that date) or an ISO-8601 instant with an offset, as UTC.
+
+    A naive instant or one with a sub-second part raises ``ValueError``.
+    """
+    if _AS_OF_DATE.fullmatch(text):
+        return date_start_ist_utc(date.fromisoformat(text))
+    parsed = datetime.fromisoformat(text)
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("--as-of needs a UTC offset (naive instants are refused)")
+    if parsed.microsecond != 0:
+        raise ValueError("--as-of must be a whole second")
+    return parsed.astimezone(UTC)
+
+
+@app.command("features")
+def features(
+    ticker: Annotated[str, typer.Option("--ticker", help="An enabled company, e.g. DMART.")],
+    as_of: Annotated[
+        str,
+        typer.Option(
+            "--as-of",
+            help="YYYY-MM-DD (00:00 IST of that date) or an ISO-8601 instant with an offset.",
+        ),
+    ],
+    quarter: Annotated[
+        str | None,
+        typer.Option("--quarter", help="Fiscal quarter (default: the one containing as_of)."),
+    ] = None,
+    mode: Annotated[
+        FeatureModeOption,
+        typer.Option("--mode", help="backtest: available_at < as_of; live: also ingested_at."),
+    ] = FeatureModeOption.backtest,
+) -> None:
+    """Print the point-in-time features of one company-quarter (read-only; never locks)."""
+    try:
+        instant = _parse_as_of(as_of)
+        fq = (
+            FiscalQuarter.containing(ist_date(instant))
+            if quarter is None
+            else FiscalQuarter.parse(quarter)
+        )
+    except ValueError as exc:
+        typer.echo(f"features: refused: {exc}", err=True)
+        raise typer.Exit(2) from None
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "features")
+    company = next((c for c in loaded.enabled() if c.ticker == ticker), None)
+    if company is None:
+        typer.echo("features: refused: unknown or disabled ticker", err=True)
+        raise typer.Exit(2)
+    engine, _ = _open_store(settings)
+    if engine is None:
+        typer.echo("features: no store to read (nothing was created)", err=True)
+        raise typer.Exit(1)
+    try:
+        reader = PointInTimeReader(engine, instant, cast(Mode, mode.value))
+        row = build_features(company, fq, reader, loaded.breaks_for(company.ticker))
+    except Exception as exc:  # noqa: BLE001 - DB errors: class name only, never the URL
+        typer.echo(f"features: failed reading observations ({type(exc).__name__})", err=True)
+        raise typer.Exit(1) from None
+    finally:
+        engine.dispose()
+    ist = to_ist(instant).strftime("%Y-%m-%d %H:%M:%S IST")
+    typer.echo(f"scheme: {FEATURE_SCHEME}")
+    typer.echo(f"ticker: {row.ticker}")
+    typer.echo(f"quarter: {fq.label} ({fq.start.isoformat()}..{fq.end.isoformat()})")
+    typer.echo(f"as_of: {format_ts(instant)} ({ist})")
+    typer.echo(f"mode: {row.mode}")
+    for item in row.values:
+        value = MISSING if item.value is None else format_ratio(item.value)
+        ids = "|".join(str(i) for i in item.obs_ids) if item.obs_ids else "none"
+        typer.echo(f"{item.name} value={value} obs={ids} note={item.note}")
+    typer.echo(f"max_input_available_at: {_ts_or_none(row.max_input_available_at)}")
+    typer.echo(f"features_sha256: {row.sha256}")
+
+
 class LockKindOption(StrEnum):
     dispatch = "dispatch"
     weekly = "weekly"
@@ -539,8 +627,43 @@ def _run_line(result: RunResult) -> str:
     )
 
 
+COLLECT_KINDS = ("gst", "trends")
+
+
+def _refuse_collect(message: str, code: int = 2) -> typer.Exit:
+    typer.echo(f"collect: refused: {message}", err=True)
+    return typer.Exit(code)
+
+
+def _check_collect_args(kind: str | None, forward: bool, given: dict[str, bool]) -> str:
+    """The collection mode (``forward``, ``gst`` or ``trends``), or exit 2 with a fixed message."""
+    if kind is not None and kind not in COLLECT_KINDS:
+        raise _refuse_collect(f"unknown KIND; known kinds: {', '.join(COLLECT_KINDS)}")
+    if forward and kind is not None:
+        raise _refuse_collect("--forward does not take a KIND")
+    if kind is None and not forward:
+        raise _refuse_collect(f"pass --forward or a KIND ({', '.join(COLLECT_KINDS)})")
+    mode = "forward" if kind is None else kind
+    allowed = {
+        "forward": {"--source"},
+        "gst": {"--from-dir", "--backfill"},
+        "trends": {"--seed-dir"},
+    }
+    for option, present in given.items():
+        if present and option not in allowed[mode]:
+            raise _refuse_collect(f"{option} does not apply to {mode}")
+    return mode
+
+
 @app.command("collect", epilog=COLLECT_EXIT_HELP)
 def collect(
+    kind: Annotated[
+        str | None,
+        typer.Argument(
+            metavar="KIND",
+            help="gst or trends (file-based signals); omit it and pass --forward instead.",
+        ),
+    ] = None,
     forward: Annotated[
         bool, typer.Option("--forward", help="Collect the forward-only signals now.")
     ] = False,
@@ -551,35 +674,72 @@ def collect(
     sources: Annotated[
         Path, typer.Option("--sources", help="Collector configuration (unhashed).")
     ] = Path("config/sources.toml"),
+    from_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--from-dir",
+            help="gst: read the workbooks listed in DIR/MANIFEST.toml instead of fetching them.",
+        ),
+    ] = None,
+    backfill: Annotated[
+        bool,
+        typer.Option(
+            "--backfill",
+            help="gst: a first report of month M is available at M+1-01 23:59:59 IST.",
+        ),
+    ] = False,
+    seed_dir: Annotated[
+        Path | None,
+        typer.Option(
+            "--seed-dir",
+            help="trends: the folder with manifest.toml and the CSV exports "
+            "[default: data/seed/trends].",
+        ),
+    ] = None,
 ) -> None:
-    """Fetch the forward-only signals and append them, with one run-log row per subject."""
-    if not forward:
-        typer.echo("collect: refused: pass --forward (the only collection mode)", err=True)
-        raise typer.Exit(2)
+    """Collect a signal and append it, with one run-log row per subject or file.
+
+    ``--forward`` fetches the forward-only signals; ``gst`` fetches the GSTN state-wise workbooks;
+    ``trends`` loads the manual Google Trends exports listed in the seed manifest (no network).
+    """
+    mode = _check_collect_args(
+        kind,
+        forward,
+        {
+            "--source": bool(source),
+            "--from-dir": from_dir is not None,
+            "--backfill": backfill,
+            "--seed-dir": seed_dir is not None,
+        },
+    )
+    if mode == "gst":
+        _collect_gst(sources, from_dir, backfill)
+        return
+    if mode == "trends":
+        _collect_trends(seed_dir or Path("data/seed/trends"))
+        return
+    _collect_forward(source, sources)
+
+
+def _collect_forward(source: list[str] | None, sources: Path) -> None:
     known = source_names()
     unknown = [name for name in source or [] if name not in known]
     if unknown:
-        typer.echo(f"collect: refused: unknown source; known sources: {', '.join(known)}", err=True)
-        raise typer.Exit(2)
+        raise _refuse_collect(f"unknown source; known sources: {', '.join(known)}")
     settings = _settings_or_exit()
     loaded = _universe_or_exit(settings, "collect")
     try:
         config = load_sources(sources)
     except SourcesError as exc:
-        typer.echo(f"collect: refused: {exc}", err=True)
-        raise typer.Exit(1) from None
+        raise _refuse_collect(str(exc), 1) from None
     enabled = loaded.enabled()
     plan = _forward_plan(config, enabled)
     if not plan.tickers() <= {c.ticker for c in enabled}:
-        typer.echo(
-            "collect: refused: the sources config names a company that is not enabled", err=True
-        )
-        raise typer.Exit(2)
+        raise _refuse_collect("the sources config names a company that is not enabled")
     try:
         require_live_write_context(settings)
     except LiveContextError as exc:
-        typer.echo(f"collect: refused: {exc}", err=True)
-        raise typer.Exit(1) from None
+        raise _refuse_collect(str(exc), 1) from None
     github_run_id, code_git_sha = _github_run_meta()
     engine = None
     results: list[RunResult] = []
@@ -605,6 +765,105 @@ def collect(
     finally:
         if engine is not None:
             engine.dispose()
+    if any(result.status == "failed" for result in results):
+        raise typer.Exit(EXIT_PARTIAL)
+
+
+def _gst_line(result: GstFileResult) -> str:
+    return (
+        f"gst {result.file} {result.status} rows={result.rows_written} "
+        f"sha256={result.sha256 or 'none'} error={result.error or 'none'}"
+    )
+
+
+def _trends_line(result: TrendsFileResult) -> str:
+    return (
+        f"trends {result.file} {result.status} rows={result.rows_written} gaps={result.gaps} "
+        f"sha256={result.sha256 or 'none'} error={result.error or 'none'}"
+    )
+
+
+def _collect_trends(seed_dir: Path) -> None:
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "collect")
+    terms = tuple(dict.fromkeys(t for c in loaded.enabled() for t in c.trends_terms))
+    try:
+        require_live_write_context(settings)
+    except LiveContextError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    github_run_id, code_git_sha = _github_run_meta()
+    engine = None
+    results: list[TrendsFileResult] = []
+
+    def show(result: TrendsFileResult) -> None:
+        results.append(result)
+        typer.echo(_trends_line(result))
+        if result.hint is not None:
+            typer.echo(f"  hint: {result.hint}")
+
+    try:
+        engine = make_engine(settings)
+        load_trends(
+            engine,
+            seed_dir,
+            terms,
+            now_utc,
+            on_result=show,
+            github_run_id=github_run_id,
+            code_git_sha=code_git_sha,
+        )
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"collect: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if not results:
+        typer.echo("trends: no exports in the manifest")
+    if any(result.status == "failed" for result in results):
+        raise typer.Exit(EXIT_PARTIAL)
+
+
+def _collect_gst(sources: Path, from_dir: Path | None, backfill: bool) -> None:
+    settings = _settings_or_exit()
+    try:
+        config = load_sources(sources)
+    except SourcesError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    if config.gst is None:
+        raise _refuse_collect("the sources config has no [gst] section", 1)
+    try:
+        require_live_write_context(settings)
+    except LiveContextError as exc:
+        raise _refuse_collect(str(exc), 1) from None
+    github_run_id, code_git_sha = _github_run_meta()
+    engine = None
+    results: list[GstFileResult] = []
+
+    def show(result: GstFileResult) -> None:
+        results.append(result)
+        typer.echo(_gst_line(result))
+
+    try:
+        engine = make_engine(settings)
+        run_gst(
+            engine,
+            config,
+            now_utc,
+            backfill=backfill,
+            from_dir=from_dir,
+            on_result=show,
+            github_run_id=github_run_id,
+            code_git_sha=code_git_sha,
+        )
+    except (sa.exc.SQLAlchemyError, OSError) as exc:
+        typer.echo(f"collect: database failure ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        if engine is not None:
+            engine.dispose()
+    if not results:
+        typer.echo("gst: no files in the manifest")
     if any(result.status == "failed" for result in results):
         raise typer.Exit(EXIT_PARTIAL)
 
@@ -993,6 +1252,107 @@ def seed_load(
         f"{report.observations_inserted} observations inserted, "
         f"{report.events_inserted} reveal events inserted"
     )
+
+
+@app.command("backtest")
+def backtest(
+    out: Annotated[
+        Path, typer.Option("--out", help="Directory for backtest-phase3.md and .json.")
+    ] = Path("reports"),
+) -> None:
+    """Walk-forward BACKTEST of the baseline and a ridge model (read-only; never locks).
+
+    Runs once on the configured store (REAL) and once on a separate in-memory SYNTHETIC store,
+    then writes OUT/backtest-phase3.md and OUT/backtest-phase3.json. Nothing is written to any
+    database or ledger. Exit codes: 0 written; 1 no local store, leakage audit failed or the
+    output could not be written; 5 the store could not be read.
+    """
+    # Imported here only, so no other nowcast command (and never the lock) loads scikit-learn.
+    from nowcaster import backtest_report
+    from nowcaster.backtest import TRIGGER_B_LEAD, WalkForward, leakage_violations
+    from nowcaster.ridge import RidgeGrowthModel
+    from nowcaster.synthetic import synthetic_store
+
+    settings = _settings_or_exit()
+    loaded = _universe_or_exit(settings, "backtest")
+    if settings.backend == "sqlite":
+        database = make_url(settings.database_url.get_secret_value()).database or ""
+        if database in ("", ":memory:") or not Path(database).is_file():
+            typer.echo(
+                "backtest: no store to read (no local database; nothing was created)", err=True
+            )
+            raise typer.Exit(1)
+    companies = loaded.enabled()
+    horizon = now_utc()
+
+    engine = make_engine(settings)
+    try:
+
+        def real_reader(as_of: datetime) -> PointInTimeReader:
+            return PointInTimeReader(engine, as_of, "backtest")
+
+        real = WalkForward(
+            companies, loaded.breaks, real_reader, horizon, "REAL", model=RidgeGrowthModel()
+        ).run()
+        variant = WalkForward(
+            companies,
+            loaded.breaks,
+            real_reader,
+            horizon,
+            "REAL",
+            model=RidgeGrowthModel(),
+            lead=TRIGGER_B_LEAD,
+        ).run()
+        inventory = backtest_report.read_inventory(companies, real_reader(horizon))
+    except sa.exc.SQLAlchemyError as exc:
+        typer.echo(f"backtest: failed reading the store ({type(exc).__name__})", err=True)
+        raise typer.Exit(EXIT_ENV) from None
+    finally:
+        engine.dispose()
+
+    synthetic_engine = synthetic_store(backtest_report.SYNTHETIC_INGESTED_AT)
+    try:
+
+        def synthetic_reader(as_of: datetime) -> PointInTimeReader:
+            return PointInTimeReader(synthetic_engine, as_of, "backtest")
+
+        synthetic = WalkForward(
+            companies,
+            loaded.breaks,
+            synthetic_reader,
+            backtest_report.SYNTHETIC_HORIZON,
+            "SYNTHETIC",
+            model=RidgeGrowthModel(),
+        ).run()
+    finally:
+        synthetic_engine.dispose()
+
+    for report in (real, variant, synthetic):
+        bad = leakage_violations(report)
+        if bad:
+            typer.echo(
+                f"backtest: refused: {len(bad)} {report.data_kind} folds used an input at or "
+                "after the fold instant; nothing written",
+                err=True,
+            )
+            raise typer.Exit(1)
+
+    markdown = backtest_report.render_markdown(real, synthetic, inventory, variant)
+    document = backtest_report.render_json(real, synthetic, inventory, variant)
+    md_path = out / f"{backtest_report.REPORT_STEM}.md"
+    json_path = out / f"{backtest_report.REPORT_STEM}.json"
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        md_path.write_bytes(markdown.encode("ascii"))
+        json_path.write_bytes(document.encode("ascii"))
+    except OSError as exc:
+        typer.echo(f"backtest: could not write the report ({type(exc).__name__})", err=True)
+        raise typer.Exit(1) from None
+    typer.echo(f"label: {backtest_report.LABEL}")
+    typer.echo(f"real: {len(real.rows)} graded, {len(real.skipped)} skipped")
+    typer.echo(f"synthetic: {len(synthetic.rows)} graded, {len(synthetic.skipped)} skipped")
+    typer.echo(f"wrote: {md_path.as_posix()}")
+    typer.echo(f"wrote: {json_path.as_posix()}")
 
 
 @ledger_app.command("export")

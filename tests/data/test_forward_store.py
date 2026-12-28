@@ -166,7 +166,8 @@ def test_seed_row_cannot_use_the_fetch_time_basis(migrated_db: sa.Engine) -> Non
 
 def test_availability_bases_are_unchanged() -> None:
     assert AVAILABILITY_BASES == ("exchange_timestamp", "rule:date_eod_ist")
-    assert OBSERVATION_BASES == (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME)
+    # Phase 3 adds export_time (manual Trends exports, P-05): observations only.
+    assert OBSERVATION_BASES == (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME, "export_time")
 
 
 def test_reveal_event_cannot_use_the_fetch_time_basis(migrated_db: sa.Engine) -> None:

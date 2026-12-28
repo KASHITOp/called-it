@@ -6,9 +6,9 @@ unattended lock refuse to run (RESEARCH Pitfall 1). This file is deliberately no
 
 Every model forbids unknown keys and is frozen. URLs must be ``https`` with a DNS host name (no
 credentials, no port, no IP literal, no query on an endpoint). The set of hosts a collector may
-contact is derived from exactly the three fetched endpoints below (the Apple chart, the Apple
-lookup and, when configured, the Play details page): a careers or terms URL is documentation, it is
-never requested, so it never widens the allow-list (T-02-16).
+contact is derived from exactly the fetched endpoints below (the Apple chart, the Apple lookup and,
+when configured, the Play details page and the GST workbook base URL): a careers or terms URL is
+documentation, it is never requested, so it never widens the allow-list (T-02-16).
 
 Error messages name the offending key and a fixed reason; they never echo a value.
 """
@@ -35,6 +35,9 @@ _PACKAGE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+")
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _COUNTRY = re.compile(r"[a-z]{2}")
 _PRINTABLE_ASCII = re.compile(r"[ -~]*")
+# GSTN state-wise workbook names: statewise_GST_collection_2026-27.xlsx (FY start year, then the
+# two-digit end year).
+GST_FILE_NAME = re.compile(r"statewise_GST_collection_(\d{4})-(\d{2})\.xlsx")
 
 
 class SourcesError(ValueError):
@@ -230,10 +233,50 @@ class CareersEntry(_Model):
         return None if value is None else _https_url(value, endpoint=False)
 
 
+class GstConfig(_Model):
+    """The GSTN state-wise workbooks (Phase 3, P-01). Files are fetched as ``base_url + name``."""
+
+    base_url: str
+    files: tuple[str, ...]
+    max_response_bytes: int
+    max_unzipped_bytes: int
+
+    @field_validator("base_url")
+    @classmethod
+    def _check_base(cls, value: str) -> str:
+        _https_url(value, endpoint=True)
+        if not value.endswith("/"):
+            raise ValueError("base_url must end with /")
+        return value
+
+    @field_validator("files")
+    @classmethod
+    def _check_files(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value:
+            raise ValueError("files must name at least one workbook")
+        for name in value:
+            match = GST_FILE_NAME.fullmatch(name)
+            if match is None:
+                raise ValueError("files must look like statewise_GST_collection_YYYY-YY.xlsx")
+            if (int(match.group(1)) + 1) % 100 != int(match.group(2)):
+                raise ValueError("a GST file name must name one fiscal year")
+        if len(set(value)) != len(value):
+            raise ValueError("files lists a workbook twice")
+        return value
+
+    @field_validator("max_response_bytes", "max_unzipped_bytes")
+    @classmethod
+    def _check_cap(cls, value: int) -> int:
+        if not 1 <= value <= 200_000_000:
+            raise ValueError("a byte cap must be between 1 and 200000000")
+        return value
+
+
 class SourcesConfig(_Model):
     schema_version: Literal["sources-1"]
     http: HttpConfig
     apple: AppleConfig
+    gst: GstConfig | None = None
     play: PlayConfig | None = None
     play_apps: tuple[PlayApp, ...] = ()
     careers: tuple[CareersEntry, ...] = ()
@@ -256,6 +299,8 @@ class SourcesConfig(_Model):
         urls = [self.apple.rss_url, self.apple.lookup_url]
         if self.play is not None:
             urls.append(self.play.details_url)
+        if self.gst is not None:
+            urls.append(self.gst.base_url)
         hosts = {urlsplit(url).hostname for url in urls}
         return frozenset(host.lower() for host in hosts if host)
 
@@ -285,10 +330,12 @@ def load_sources(path: Path) -> SourcesConfig:
 
 __all__ = [
     "CAREERS_REASON_CODES",
+    "GST_FILE_NAME",
     "SOURCES_SCHEMA_VERSION",
     "USER_AGENT_PREFIX",
     "AppleConfig",
     "CareersEntry",
+    "GstConfig",
     "HttpConfig",
     "PlayApp",
     "PlayConfig",

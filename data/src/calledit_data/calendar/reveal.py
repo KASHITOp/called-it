@@ -13,6 +13,10 @@ rules and backtest cutoffs:
 - ``collector_fetch_time``: valid for forward-collected observations only (Phase 2, D-10). The
   stored instant is the moment the collector fetched the value, so it is returned unchanged.
   Reveal events and seed CSV rows never use it: they validate against ``AVAILABILITY_BASES``.
+- ``export_time``: valid for manual Google Trends exports only (Phase 3, P-05). The stored
+  instant is the moment the owner exported the CSV (Trends rescales every request, so an export
+  is "data as seen at export time"); it is returned unchanged. Like ``collector_fetch_time`` it is
+  an observation basis only and never in ``AVAILABILITY_BASES``.
 
 These are pure functions with no I/O and no wall clock, except ``reveal_calendar``, which reads
 stored events only through the point-in-time reader it is given.
@@ -33,7 +37,9 @@ AVAILABILITY_BASES: tuple[str, ...] = ("exchange_timestamp", "rule:date_eod_ist"
 # Forward collection (D-10): available_at is the real fetch time. This basis is valid for
 # observations only; AVAILABILITY_BASES (reveal events, the seed loader) is deliberately unchanged.
 COLLECTOR_FETCH_TIME = "collector_fetch_time"
-OBSERVATION_BASES: tuple[str, ...] = (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME)
+# Manual Trends exports (P-05): available_at is the export instant recorded in the manifest.
+EXPORT_TIME = "export_time"
+OBSERVATION_BASES: tuple[str, ...] = (*AVAILABILITY_BASES, COLLECTOR_FETCH_TIME, EXPORT_TIME)
 
 _EOD = time(23, 59, 59)
 
@@ -57,7 +63,7 @@ def event_early_bound(event_at_utc: datetime, availability_basis: str) -> dateti
     basis and the value disagree, and raises rather than guessing.
     """
     event = to_utc(event_at_utc)
-    if availability_basis in ("exchange_timestamp", COLLECTOR_FETCH_TIME):
+    if availability_basis in ("exchange_timestamp", COLLECTOR_FETCH_TIME, EXPORT_TIME):
         return event
     if availability_basis == "rule:date_eod_ist":
         local = event.astimezone(IST)

@@ -38,6 +38,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 5: The Broadsheet Goes Live** - Read-only API, static export and the salmon-pink broadsheet on Vercel before ~20 Dec, refreshed automatically by cron
 - [ ] **Phase 6: Results Day, Explanations & Handover** - Convergence chart, what-the-model-saw and what-moved-it panels, results-day stamps, a one-command pipeline and an honest README
 
+> Phase 3 status on branch `phase-3` (not on main): BUILT, AWAITING OWNER REVIEW. Extended revenue history candidates and leakage tests added 2026-12-17 (`03-VERIFY-SEED.md`); all rows unverified.
+
 ## Phase Details
 
 > Command names in the success criteria are indicative. Plan-phase sets the exact CLI, but every criterion must stay a runnable command or URL with observable output, so the user can check it at the end-of-phase review.
@@ -156,7 +158,13 @@ Plans:
   3. **Features.** `uv run nowcast features --ticker DMART --as-of 2026-12-01` prints 5-8 scale-free features (Trends YoY change, GST national YoY, GST key-state YoY, seasonality, break flags) with the IDs of the source rows behind each value. A test proves training rows are built at the same offset before reveal as live locks.
   4. **Backtest.** `uv run nowcast backtest` prints an expanding-window walk-forward table of MAPE and directional accuracy for the baseline, per company and overall. Quarters whose comparison straddles the Eternal break are flagged and excluded. Results are stored labelled BACKTEST, and a test proves no BACKTEST row can ever enter the `predictions` ledger.
   5. **GST 2.0 treatment decided and frozen.** After inspecting the downloaded GSTN files (component definitions, cess exclusion, restated Sep/Oct 2025 bases), the GST 2.0 treatment is written down with its reasoning, committed, and its SHA-256 appended to the ledger as a rules record. This happens before the first model lock (~15 Dec 2026), and the GST features in criterion 3 use exactly that frozen treatment.
-**Plans**: TBD
+**Plans**: 5 plans, executed on branch `phase-3` only (owner instruction 2026-12-11: nothing merges to main)
+- [x] 03-01: GST and Trends collectors (SYNTHETIC-proven; GST layout unverified, BLOCKERS B-05)
+- [x] 03-02: point-in-time feature builder + LEAK-05 invariance
+- [x] 03-03: walk-forward backtest harness (real seed: 0 folds)
+- [x] 03-04: ridge in the harness + honest BACKTEST report (`reports/backtest-phase3.md`; SYNTHETIC validation only; not wired into lock.py)
+- [x] 03-05: GST 2.0 DRAFT only (`docs/amendments/DRAFT-gst2.md`); criterion 5's freeze and rules record are the owner's decision
+**Status (2026-12-13):** criteria 1-4 met only on SYNTHETIC inputs; criterion 1 not met on real files (no `.xlsx` downloaded); criterion 2's live trendspyg half deferred (P-04); criterion 5 narrowed to a draft. See `03-DATA-GAP.md` for what a real backtest needs.
 
 ### Phase 4: The Public Paper
 **Goal**: The record is readable by anyone: a static broadsheet at https://kashitop.github.io/called-it/ shows every lock, re-verifies the hash chain in the browser, prints the hashed rules and grades each call after its reveal, without ever writing to the record.

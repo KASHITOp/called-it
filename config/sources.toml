@@ -2,8 +2,9 @@
 #
 # This file is deliberately NOT hashed: it is not part of the rules record, so editing it never
 # stops an unattended lock. The hashed files are PREREGISTRATION.md and config/universe.toml;
-# never put collector settings there. Hosts a collector may contact are derived from the three
-# fetched endpoint URLs below (the Apple chart, the Apple lookup and the Play details page).
+# never put collector settings there. Hosts a collector may contact are derived from the fetched
+# endpoint URLs below (the Apple chart, the Apple lookup, the GST workbook base URL and the Play
+# details page).
 # Strings stay printable ASCII.
 
 schema_version = "sources-1"
@@ -20,6 +21,17 @@ rss_url = "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps
 # One batched lookup per day for every configured app id.
 lookup_url = "https://itunes.apple.com/lookup"
 country = "in"
+
+[gst]
+# GSTN state-wise GST collection workbooks (Phase 3, P-01), linked from
+# https://www.gst.gov.in/download/gststatistics and served from this host (robots.txt Allow: /,
+# probed 2026-12-11). Each file is fetched as base_url + name, once per run. The layout contract is
+# declared, not yet verified against a real file (BLOCKERS B-05). FY2021-22 to 2024-25 state-wise
+# files were not listed on 2026-12-11.
+base_url = "https://tutorial.gst.gov.in/offlineutilities/gst_statistics/"
+files = ["statewise_GST_collection_2025-26.xlsx", "statewise_GST_collection_2026-27.xlsx"]
+max_response_bytes = 10000000
+max_unzipped_bytes = 100000000
 
 [play]
 # App-details page only, one request per package per day, with a gap between requests. No chart,

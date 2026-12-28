@@ -1,5 +1,7 @@
 # The forward collector (DATA-08, D-10): fetches the forward-only signals (Apple chart and rating
-# counts, Play app details, careers decisions) and appends one run-log row per subject.
+# counts, Play app details, careers decisions) and appends one run-log row per subject. Phase 3
+# (DATA-02, P-01) adds the GSTN state-wise GST workbooks after the forward collection: one run-log
+# row per workbook, and a refusal by the site is recorded unavailable, never worked around.
 #
 # Forward data is unrecoverable once a day is lost, so nothing here retries, catches up or carries a
 # value forward (D-13). A source that fails is an honest failed row plus a red run (exit 3); the
@@ -90,15 +92,18 @@ jobs:
           uv run alembic upgrade head
           uv run nowcast db check
 
-      - name: Collect the forward signals and show the run log
+      - name: Collect the forward signals and GST, and show the run log
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set +e
           uv run nowcast collect --forward
           code=$?
+          uv run nowcast collect gst
+          gst_code=$?
           uv run nowcast runs --limit 30
           runs_code=$?
           set -e
           if [ "$code" -ne 0 ]; then exit "$code"; fi
+          if [ "$gst_code" -ne 0 ]; then exit "$gst_code"; fi
           exit "$runs_code"
